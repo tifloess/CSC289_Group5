@@ -1,13 +1,64 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <link rel="stylesheet" href="styles.css">
     <script src="index.js" defer></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Budget Buddy</title>
 </head>
 <body>
-    <h1>Budget Buddy</h1>
+    <container>
+        <div id="header">
+            <h1>Budget Buddy</h1>
+            <h1>Welcome back</h1>
+            <h2>Sign in to your Budget Buddy account</h2>
+        </div>
+        <div id="login">
+            <input type="text" id="username" placeholder="Username"> <!-- Username input -->
+            <input type="password" id="password" placeholder="Password"> <!-- Password input -->
+        </div>
+        <div id="buttons">
+            <button id="login-btn">Login</button> <button id="register" placeholder="Register">Register</button> <!-- login and register buttons -->
+        </div>
+    </container>
+
 </body>
+<style>
+    #header {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        flex-direction: column;
+    }
+    h1 {
+    color: Green;
+    display: flex;
+    justify-content: center;
+}
+    #container {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+    }
+    #login {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        flex-direction: column;
+        margin-top: 20px;
+    }
+    #login input {
+        margin: 10px;
+        padding: 10px;
+        width: 200px;
+    }
+    #buttons {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        flex-direction: row;
+        padding: 8px 16px;
+        gap: 20px;
+    }
+</style>
 </html>
