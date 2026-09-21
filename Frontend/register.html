@@ -1,34 +1,45 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <script src="index.js" defer></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Registration</title>
 </head>
+
 <body>
     <container>
         <h1>Budget Buddy</h1>
         <h2>Register</h2>
-        <div id="register">
-            <input type="text" id="username" placeholder="Username">
-            <input type="password" id="password" placeholder="Password">
-            <input type="email" id="email" placeholder="Email">
-            <button id="register-btn">Register</button>
-        </div>
+
+        <form id="register-form">
+            <input type="text" id="reg-username" placeholder="Username">
+
+            <input type="password" id="reg-password" placeholder="Password">
+
+            <input type="email" id="reg-email" placeholder="Email">
+
+            <button type="submit" id="register-btn">Register</button>
+
+            <button type="button" id="cancel-btn">Back to Login</button>
+        </form>
     </container>
 </body>
+
 <style>
     h1 {
         color: Green;
         display: flex;
         justify-content: center;
     }
+
     h2 {
         color: Green;
         display: flex;
         justify-content: center;
     }
-    #register {
+
+    #register-form {
         display: flex;
         justify-content: center;
         align-items: center;
@@ -37,4 +48,6 @@
         gap: 10px;
     }
 </style>
+
 </html>
+
