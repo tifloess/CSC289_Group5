@@ -1,4 +1,4 @@
-const { resetStore, requestReset, resetPassword, login } = require("../passwordreset.js");
+const { resetStore, requestReset, resetPassword, login } = require("../account/passwordreset.js");
 
 const EMAIL = "example@gmail.com";
 const OLD_PASSWORD = "oldpassword";

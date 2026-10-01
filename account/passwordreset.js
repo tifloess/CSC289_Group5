@@ -1,4 +1,4 @@
-const store = require("./store");
+const store = require("../store");
  
 // Request a password reset for an email address, returns a token if the account exists
 function requestReset(email) {
