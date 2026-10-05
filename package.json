@@ -20,5 +20,9 @@
   "homepage": "https://github.com/tifloess/CSC289_Group5#readme",
   "devDependencies": {
     "jest": "^30.5.1"
+  },
+  "dependencies": {
+    "dotenv": "^18.0.4",
+    "pg": "^8.23.0"
   }
 }
