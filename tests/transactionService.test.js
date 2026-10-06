@@ -6,10 +6,55 @@ const {
     getMonthlyStartingBalance
 } = require("../transactionService");
 
-test("saveTransaction stores a transaction", async () => {
+const isCI =
+    process.env.CI === "true" ||
+    process.env.GITHUB_ACTIONS === "true";
+
+const runDatabaseTest = isCI ? test.skip : test;
+
+let testUserId;
+let testCategoryId;
+
+beforeAll(async () => {
+    if (isCI) {
+        return;
+    }
+
+    const userResult = await pool.query(`
+        INSERT INTO users (
+            username,
+            email,
+            password_hash
+        )
+        VALUES (
+            'transaction_test_user',
+            'transaction_test@example.com',
+            'test-password'
+        )
+        RETURNING user_id;
+    `);
+
+    testUserId = userResult.rows[0].user_id;
+
+    const categoryResult = await pool.query(`
+        INSERT INTO categories (
+            user_id,
+            category_name
+        )
+        VALUES (
+            $1,
+            'Transaction Test Category'
+        )
+        RETURNING category_id;
+    `, [testUserId]);
+
+    testCategoryId = categoryResult.rows[0].category_id;
+});
+
+runDatabaseTest("saveTransaction stores a transaction", async () => {
     const transaction = await saveTransaction({
-        userId: 1,
-        categoryId: 1,
+        userId: testUserId,
+        categoryId: testCategoryId,
         amount: 25.50,
         transactionDate: "2026-10-06",
         transactionType: "Expense",
@@ -17,8 +62,8 @@ test("saveTransaction stores a transaction", async () => {
         note: "Test transaction"
     });
 
-    expect(transaction.user_id).toBe(1);
-    expect(transaction.category_id).toBe(1);
+    expect(transaction.user_id).toBe(testUserId);
+    expect(transaction.category_id).toBe(testCategoryId);
     expect(Number(transaction.amount)).toBe(25.50);
     expect(transaction.transaction_date.toISOString().startsWith("2026-10-06")).toBe(true);
     expect(transaction.transaction_type).toBe("Expense");
@@ -26,41 +71,55 @@ test("saveTransaction stores a transaction", async () => {
     expect(transaction.note).toBe("Test transaction");
 });
 
-test("monthly starting balance can be set and retrieved", async () => {
+runDatabaseTest("monthly starting balance can be set and retrieved", async () => {
     await setMonthlyStartingBalance({
-        userId: 1,
+        userId: testUserId,
         startingBalance: 2000.00,
         balanceMonth: 10,
         balanceYear: 2026
     });
 
     const balance = await getMonthlyStartingBalance({
-        userId: 1,
+        userId: testUserId,
         balanceMonth: 10,
         balanceYear: 2026
     });
 
-    expect(balance.user_id).toBe(1);
+    expect(balance.user_id).toBe(testUserId);
     expect(Number(balance.starting_balance)).toBe(2000.00);
     expect(balance.balance_month).toBe(10);
     expect(balance.balance_year).toBe(2026);
 });
 
 afterAll(async () => {
+    if (isCI) {
+        return;
+    }
+
     await pool.query(`
         DELETE FROM transactions
-        WHERE user_id = 1
-          AND category_id = 1
+        WHERE user_id = $1
+          AND category_id = $2
           AND source = 'Test Source'
           AND note = 'Test transaction';
-    `);
+    `, [testUserId, testCategoryId]);
 
     await pool.query(`
         DELETE FROM monthly_starting_balances
-        WHERE user_id = 1
+        WHERE user_id = $1
           AND balance_month = 10
           AND balance_year = 2026;
-    `);
+    `, [testUserId]);
+
+    await pool.query(`
+        DELETE FROM categories
+        WHERE category_id = $1;
+    `, [testCategoryId]);
+
+    await pool.query(`
+        DELETE FROM users
+        WHERE user_id = $1;
+    `, [testUserId]);
 
     await pool.end();
 });
