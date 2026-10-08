@@ -11,6 +11,7 @@ if (registerBtn) {
 // Registration form
 const registerForm = document.getElementById('register-form');
 const cancelBtn = document.getElementById('cancel-btn');
+const forgotBtn = document.getElementById('forgot-btn');
 
 if (registerForm) {
 
@@ -44,6 +45,12 @@ if (cancelBtn) {
     });
 }
 
+if (forgotBtn) {
+    forgotBtn.addEventListener('click', () => {
+        window.location.href = 'forgot_password.html';
+    });
+}
+
 // Login Button route to dashboard
 const loginBtn = document.getElementById('login-btn');
 
@@ -52,3 +59,4 @@ if (loginBtn) {
         window.location.href = 'dashboard.html';
     });
 }
+
