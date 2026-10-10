@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <script src="index.js" defer></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Account</title>
+</head>
+<body>
+    <container>
+        <section id="section1">
+            <h1>Budget Buddy</h1>
+
+            <div class="profile">
+                <img src="profile.png" alt="Profile Picture">
+                <h3>John Doe</h3>
+            </div>
+
+            <nav>
+                <a href="dashboard.html">Dashboard</a>
+                <a href="report.html">Report</a>
+                <a href="manage.html">Manage</a>
+                <a href="index.html">Logout</a>
+            </nav>
+        </section>
+        <section id="section2">
+            <h2>Account</h2>
+            <div class="account-info">
+                <p><strong>Username:</strong> johndoe</p>
+                <p><strong>Email:</strong> johndoe@example.com</p>
+                <p><strong>Password:</strong> ********</p>
+                <button id="edit-account">Edit Account</button>
+            </div>
+        </section>
+    </container>
+</body>
+<style>
+    #container {
+        display: flex;
+    }
+
+    /* Sidebar */
+    #section1 {
+        width: 200px;
+        padding: 20px;
+        border-right: 1px solid;
+    }
+
+    #section1 h1 {
+        margin-bottom: 40px;
+    }
+
+    /* Navigation links */
+    nav {
+        display: flex;
+        flex-direction: column;
+        margin-top: 40px;
+        gap: 30px;
+    }
+
+    .profile {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        margin-top: 20px;
+        border: 1px solid;
+    }
+</style>
+</html>

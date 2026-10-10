@@ -1,8 +1,11 @@
+
 const pool = require("./db");
 
+// Save a new transaction to PostgreSQL.
 async function saveTransaction({
     userId,
     categoryId,
+    description,
     amount,
     transactionDate,
     transactionType,
@@ -27,12 +30,12 @@ async function saveTransaction({
     const values = [
         userId,
         categoryId,
-        source,
+        description,
         amount,
         transactionDate,
         transactionType,
-        source,
-        note
+        source || null,
+        note || null
     ];
 
     const result = await pool.query(query, values);
@@ -40,6 +43,49 @@ async function saveTransaction({
     return result.rows[0];
 }
 
+// Retrieve all transactions belonging to a user.
+async function getTransactionsByUser(userId) {
+    const query = `
+        SELECT *
+        FROM transactions
+        WHERE user_id = $1
+        ORDER BY transaction_date DESC, transaction_id DESC;
+    `;
+
+    const result = await pool.query(query, [userId]);
+
+    return result.rows;
+}
+
+// Retrieve a user's transactions for a specific month.
+async function getMonthlyTransactions({
+    userId,
+    balanceMonth,
+    balanceYear
+}) {
+    const query = `
+        SELECT *
+        FROM transactions
+        WHERE user_id = $1
+          AND transaction_date >= make_date($3, $2, 1)
+          AND transaction_date < (
+              make_date($3, $2, 1) + INTERVAL '1 month'
+          )
+        ORDER BY transaction_date DESC, transaction_id DESC;
+    `;
+
+    const values = [
+        userId,
+        balanceMonth,
+        balanceYear
+    ];
+
+    const result = await pool.query(query, values);
+
+    return result.rows;
+}
+
+// Set or update a user's starting balance for a month.
 async function setMonthlyStartingBalance({
     userId,
     startingBalance,
@@ -71,6 +117,7 @@ async function setMonthlyStartingBalance({
     return result.rows[0];
 }
 
+// Retrieve a user's starting balance for a month.
 async function getMonthlyStartingBalance({
     userId,
     balanceMonth,
@@ -97,6 +144,8 @@ async function getMonthlyStartingBalance({
 
 module.exports = {
     saveTransaction,
+    getTransactionsByUser,
+    getMonthlyTransactions,
     setMonthlyStartingBalance,
     getMonthlyStartingBalance
 };
