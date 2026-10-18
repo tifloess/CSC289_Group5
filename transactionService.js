@@ -85,6 +85,50 @@ async function getMonthlyTransactions({
     return result.rows;
 }
 
+
+ // Update an existing transaction belonging to a specific user.
+async function updateTransaction({
+    transactionId,
+    userId,
+    categoryId,
+    description,
+    amount,
+    transactionDate,
+    transactionType,
+    source,
+    note
+}) {
+    const query = `
+        UPDATE transactions
+        SET category_id = $1,
+            description = $2,
+            amount = $3,
+            transaction_date = $4,
+            transaction_type = $5,
+            source = $6,
+            note = $7
+        WHERE transaction_id = $8
+          AND user_id = $9
+        RETURNING *;
+    `;
+
+    const values = [
+        categoryId,
+        description,
+        amount,
+        transactionDate,
+        transactionType,
+        source || null,
+        note || null,
+        transactionId,
+        userId
+    ];
+
+    const result = await pool.query(query, values);
+
+    return result.rows[0] || null;
+}
+
 // Set or update a user's starting balance for a month.
 async function setMonthlyStartingBalance({
     userId,
@@ -144,6 +188,7 @@ async function getMonthlyStartingBalance({
 
 module.exports = {
     saveTransaction,
+    updateTransaction,
     getTransactionsByUser,
     getMonthlyTransactions,
     setMonthlyStartingBalance,
