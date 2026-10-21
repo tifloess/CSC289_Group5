@@ -3,6 +3,7 @@ const express = require("express");
 
 const {
     saveTransaction,
+    updateTransaction,
     getTransactionsByUser,
     getMonthlyTransactions
 } = require("./transactionService");
@@ -113,6 +114,97 @@ app.post("/api/transactions", async (req, res) => {
         });
     }
 });
+
+
+ // Update an existing transaction.
+app.put("/api/transactions/:transactionId", async (req, res) => {
+    try {
+        const transactionId = Number(req.params.transactionId);
+
+        const {
+            userId,
+            categoryId,
+            description,
+            amount,
+            transactionDate,
+            transactionType,
+            source,
+            note
+        } = req.body;
+
+        if (
+            !Number.isInteger(transactionId) ||
+            transactionId <= 0 ||
+            userId == null ||
+            categoryId == null ||
+            !description ||
+            amount == null ||
+            !transactionDate ||
+            !transactionType
+        ) {
+            return res.status(400).json({
+                error: "Valid transactionId, userId, categoryId, description, amount, transactionDate, and transactionType are required."
+            });
+        }
+
+        if (
+            !Number.isInteger(Number(userId)) ||
+            Number(userId) <= 0 ||
+            !Number.isInteger(Number(categoryId)) ||
+            Number(categoryId) <= 0
+        ) {
+            return res.status(400).json({
+                error: "userId and categoryId must be positive integers."
+            });
+        }
+
+        if (
+            typeof amount !== "number" ||
+            !Number.isFinite(amount) ||
+            amount <= 0
+        ) {
+            return res.status(400).json({
+                error: "amount must be a positive number."
+            });
+        }
+
+        if (!["Income", "Expense"].includes(transactionType)) {
+            return res.status(400).json({
+                error: "transactionType must be Income or Expense."
+            });
+        }
+
+        const transaction = await updateTransaction({
+            transactionId,
+            userId: Number(userId),
+            categoryId: Number(categoryId),
+            description: description.trim(),
+            amount,
+            transactionDate,
+            transactionType,
+            source,
+            note
+        });
+
+        if (!transaction) {
+            return res.status(404).json({
+                error: "Transaction not found for this user."
+            });
+        }
+
+        return res.status(200).json({
+            message: "Transaction updated successfully.",
+            transaction
+        });
+    } catch (error) {
+        console.error("Failed to update transaction:", error.message);
+
+        return res.status(500).json({
+            error: "Unable to update transaction."
+        });
+    }
+});
+
 
 // Retrieve transactions for a user, optionally filtered by month and year.
 app.get("/api/transactions", async (req, res) => {
