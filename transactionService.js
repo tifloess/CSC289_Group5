@@ -1,0 +1,151 @@
+
+const pool = require("./db");
+
+// Save a new transaction to PostgreSQL.
+async function saveTransaction({
+    userId,
+    categoryId,
+    description,
+    amount,
+    transactionDate,
+    transactionType,
+    source,
+    note
+}) {
+    const query = `
+        INSERT INTO transactions (
+            user_id,
+            category_id,
+            description,
+            amount,
+            transaction_date,
+            transaction_type,
+            source,
+            note
+        )
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+        RETURNING *;
+    `;
+
+    const values = [
+        userId,
+        categoryId,
+        description,
+        amount,
+        transactionDate,
+        transactionType,
+        source || null,
+        note || null
+    ];
+
+    const result = await pool.query(query, values);
+
+    return result.rows[0];
+}
+
+// Retrieve all transactions belonging to a user.
+async function getTransactionsByUser(userId) {
+    const query = `
+        SELECT *
+        FROM transactions
+        WHERE user_id = $1
+        ORDER BY transaction_date DESC, transaction_id DESC;
+    `;
+
+    const result = await pool.query(query, [userId]);
+
+    return result.rows;
+}
+
+// Retrieve a user's transactions for a specific month.
+async function getMonthlyTransactions({
+    userId,
+    balanceMonth,
+    balanceYear
+}) {
+    const query = `
+        SELECT *
+        FROM transactions
+        WHERE user_id = $1
+          AND transaction_date >= make_date($3, $2, 1)
+          AND transaction_date < (
+              make_date($3, $2, 1) + INTERVAL '1 month'
+          )
+        ORDER BY transaction_date DESC, transaction_id DESC;
+    `;
+
+    const values = [
+        userId,
+        balanceMonth,
+        balanceYear
+    ];
+
+    const result = await pool.query(query, values);
+
+    return result.rows;
+}
+
+// Set or update a user's starting balance for a month.
+async function setMonthlyStartingBalance({
+    userId,
+    startingBalance,
+    balanceMonth,
+    balanceYear
+}) {
+    const query = `
+        INSERT INTO monthly_starting_balances (
+            user_id,
+            starting_balance,
+            balance_month,
+            balance_year
+        )
+        VALUES ($1, $2, $3, $4)
+        ON CONFLICT (user_id, balance_month, balance_year)
+        DO UPDATE SET starting_balance = EXCLUDED.starting_balance
+        RETURNING *;
+    `;
+
+    const values = [
+        userId,
+        startingBalance,
+        balanceMonth,
+        balanceYear
+    ];
+
+    const result = await pool.query(query, values);
+
+    return result.rows[0];
+}
+
+// Retrieve a user's starting balance for a month.
+async function getMonthlyStartingBalance({
+    userId,
+    balanceMonth,
+    balanceYear
+}) {
+    const query = `
+        SELECT *
+        FROM monthly_starting_balances
+        WHERE user_id = $1
+          AND balance_month = $2
+          AND balance_year = $3;
+    `;
+
+    const values = [
+        userId,
+        balanceMonth,
+        balanceYear
+    ];
+
+    const result = await pool.query(query, values);
+
+    return result.rows[0] || null;
+}
+
+module.exports = {
+    saveTransaction,
+    getTransactionsByUser,
+    getMonthlyTransactions,
+    setMonthlyStartingBalance,
+    getMonthlyStartingBalance
+};

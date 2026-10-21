@@ -1,165 +1,165 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <script src="index.js" defer></script>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Account</title>
+	<script src="index.js" defer></script>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Account</title>
 </head>
 <body>
-    <div id="container">
-        <!-- Navigation Sidebar -->
-        <section id="section1">
-            <h1>Budget Buddy</h1>
+	<div id="container">
+		<!-- Navigation Sidebar -->
+		<section id="section1">
+			<h1>Budget Buddy</h1>
 
-            <div class="profile">
-                <img src="profile.png" alt="Profile Picture">
-                <h3>John Doe</h3>
-            </div>
+			<div class="profile">
+				<img src="profile.png" alt="Profile Picture">
+				<h3>John Doe</h3>
+			</div>
 
-            <nav>
-                <a href="dashboard.html">Dashboard</a>
-                <a href="report.html">Report</a>
-                <a href="manage.html">Manage</a>
-                <a href="index.html">Logout</a>
-            </nav>
-        </section>
+			<nav>
+				<a href="dashboard.html">Dashboard</a>
+				<a href="report.html">Report</a>
+				<a href="manage.html">Manage</a>
+				<a href="index.html">Logout</a>
+			</nav>
+		</section>
 
-        <!-- Main Account Content Area -->
-        <section id="section2">
-            <h2>Account</h2>
-            
-            <div class="account-info">
-                <h3>Profile Details</h3>
-                <p><strong>Username:</strong> johndoe</p>
-                <p><strong>Email:</strong> johndoe@example.com</p>
-                <p><strong>Password:</strong> ********</p>
-                <button id="edit-account">Edit Account</button>
-            </div>
-        </section>
-    </div>
+		<!-- Main Account Content Area -->
+		<section id="section2">
+			<h2>Account</h2>
+
+			<div class="account-info">
+				<h3>Profile Details</h3>
+				<p><strong>Username:</strong> johndoe</p>
+				<p><strong>Email:</strong> johndoe@example.com</p>
+				<p><strong>Password:</strong> ********</p>
+				<button id="edit-account">Edit Account</button>
+			</div>
+		</section>
+	</div>
 </body>
 <style>
-    /* Main page layout matching dashboard */
-    #container {
-        display: flex;
-        background-color: tan;
-        min-height: 100vh;
-        font-family: Arial, sans-serif;
-    }
+	/* Main page layout matching dashboard */
+	#container {
+		display: flex;
+		background-color: tan;
+		min-height: 100vh;
+		font-family: Arial, sans-serif;
+	}
 
-    /* Sidebar Styling */
-    #section1 {
-        width: 220px;
-        padding: 20px;
-        border-right: 1px solid green;
-        display: flex;
-        flex-direction: column;
-        gap: 30px;
-    }
+	/* Sidebar Styling */
+	#section1 {
+		width: 220px;
+		padding: 20px;
+		border-right: 1px solid green;
+		display: flex;
+		flex-direction: column;
+		gap: 30px;
+	}
 
-    #section1 h1 {
-        margin: 0;
-        color: green;
-    }
+	#section1 h1 {
+		margin: 0;
+		color: green;
+	}
 
-    /* Profile Block */
-    .profile {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 10px;
-        padding: 15px;
-        border: 1px solid green;
-        border-radius: 8px;
-        color: green;
-    }
+	/* Profile Block */
+	.profile {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 10px;
+		padding: 15px;
+		border: 1px solid green;
+		border-radius: 8px;
+		color: green;
+	}
 
-    .profile img {
-        width: 70px;
-        height: 70px;
-        border-radius: 50%;
-        object-fit: cover;
-    }
+	.profile img {
+		width: 70px;
+		height: 70px;
+		border-radius: 50%;
+		object-fit: cover;
+	}
 
-    .profile h3 {
-        margin: 0;
-    }
+	.profile h3 {
+		margin: 0;
+	}
 
-    /* Navigation Links */
-    nav {
-        display: flex;
-        flex-direction: column;
-        gap: 20px;
-    }
+	/* Navigation Links */
+	nav {
+		display: flex;
+		flex-direction: column;
+		gap: 20px;
+	}
 
-    nav a {
-        text-decoration: none;
-        color: green;
-        font-weight: bold;
-    }
+	nav a {
+		text-decoration: none;
+		color: green;
+		font-weight: bold;
+	}
 
-    nav a:hover {
-        text-decoration: underline;
-    }
+	nav a:hover {
+		text-decoration: underline;
+	}
 
-    /* Main Content Area */
-    #section2 {
-        flex: 1;
-        padding: 30px;
-        color: green;
-        display: flex;
-        flex-direction: column;
-        gap: 30px;
-    }
+	/* Main Content Area */
+	#section2 {
+		flex: 1;
+		padding: 30px;
+		color: green;
+		display: flex;
+		flex-direction: column;
+		gap: 30px;
+	}
 
-    #section2 h2 {
-        margin: 0;
-    }
+	#section2 h2 {
+		margin: 0;
+	}
 
-    /* Account Details White Card Layout */
-    .account-info {
-        border: 1px solid green;
-        border-radius: 10px;
-        background-color: white;
-        padding: 30px;
-        max-width: 500px;
-        display: flex;
-        flex-direction: column;
-        gap: 15px;
-    }
+	/* Account Details White Card Layout */
+	.account-info {
+		border: 1px solid green;
+		border-radius: 10px;
+		background-color: white;
+		padding: 30px;
+		max-width: 500px;
+		display: flex;
+		flex-direction: column;
+		gap: 15px;
+	}
 
-    .account-info h3 {
-        margin: 0 0 10px 0;
-        color: green;
-        border-bottom: 1px solid green;
-        padding-bottom: 10px;
-    }
+	.account-info h3 {
+		margin: 0 0 10px 0;
+		color: green;
+		border-bottom: 1px solid green;
+		padding-bottom: 10px;
+	}
 
-    .account-info p {
-        margin: 0;
-        font-size: 1.1rem;
-        color: black;
-    }
+	.account-info p {
+		margin: 0;
+		font-size: 1.1rem;
+		color: black;
+	}
 
-    .account-info p strong {
-        color: green;
-        display: inline-block;
-        width: 120px; 
-    }
+	.account-info p strong {
+		color: green;
+		display: inline-block;
+		width: 120px;
+	}
 
-    /* Action Button styling matching the main dashboard buttons */
-    #edit-account {
-        align-self: flex-start;
-        margin-top: 15px;
-        padding: 10px 20px;
-        border-radius: 5px;
-        background-color: green;
-        color: white;
-        border: none;
-        font-weight: bold;
-        font-size: 1rem;
-        cursor: pointer;
-    }
+	/* Action Button styling matching the main dashboard buttons */
+	#edit-account {
+		align-self: flex-start;
+		margin-top: 15px;
+		padding: 10px 20px;
+		border-radius: 5px;
+		background-color: green;
+		color: white;
+		border: none;
+		font-weight: bold;
+		font-size: 1rem;
+		cursor: pointer;
+	}
 </style>
 </html>
