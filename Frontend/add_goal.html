@@ -1,0 +1,232 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <script src="index.js" defer></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Add Goal</title>
+</head>
+
+<body>
+    <div id="container">
+
+        <!-- Navigation Sidebar -->
+        <section id="section1">
+            <h1>Budget Buddy</h1>
+
+            <div class="profile">
+                <img src="profile.png" alt="Profile Picture">
+                <h3>John Doe</h3>
+            </div>
+
+            <nav>
+                <a href="dashboard.html">Dashboard</a>
+                <a href="account.html">Account</a>
+                <a href="report.html">Report</a>
+                <a href="manage.html">Manage</a>
+                <a href="index.html">Logout</a>
+            </nav>
+        </section>
+
+        <!-- Main Add Goal Area -->
+        <section id="section2">
+
+            <!-- Add Goal Header -->
+            <div id="add-transaction">
+                <h2>Add a Goal!</h2>
+            </div>
+
+            <!-- Add Goal Form -->
+            <div id="goal-box">
+                <form id="goal-form">
+                    <label for="goalName">Goal Name:</label>
+                    <input type="text" id="goalName" name="goalName" required>
+
+                    <label for="goalAmount">Goal Amount ($):</label>
+                    <input type="number" id="goalAmount" name="goalAmount"
+                        min="0.01" step="0.01" required>
+
+                    <label for="targetDate">Target Date:</label>
+                    <input type="date" id="targetDate" name="targetDate" required>
+
+                    <label for="goalCategory">Goal Category:</label>
+                    <select id="goalCategory" name="goalCategory" required>
+                        <option value="">Select a category</option>
+                        <option value="Emergency Fund">Emergency Fund</option>
+                        <option value="Vacation">Vacation</option>
+                        <option value="Car">Car</option>
+                        <option value="House">House</option>
+                        <option value="Education">Education</option>
+                        <option value="Electronics">Electronics</option>
+                        <option value="Other">Other</option>
+                    </select>
+
+                    <button type="submit">Add Goal</button>
+                    <button type="button" id="cancel-goal">Cancel</button>
+                </form>
+            </div>
+
+        </section>
+    </div>
+</body>
+
+<style>
+        /* Main page layout configuration */
+        #container {
+            display: flex;
+            background-color: tan;
+            min-height: 100vh;
+            font-family: Arial, sans-serif;
+        }
+
+        /* Navigation Sidebar Panel styling */
+        #section1 {
+            width: 220px;
+            padding: 20px;
+            border-right: 1px solid green;
+            display: flex;
+            flex-direction: column;
+            gap: 30px;
+        }
+
+        #section1 h1 {
+            margin: 0;
+            color: green;
+        }
+
+        /* Profile Widget details */
+        .profile {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+            padding: 15px;
+            border: 1px solid green;
+            border-radius: 8px;
+            color: green;
+        }
+
+        .profile img {
+            width: 70px;
+            height: 70px;
+            border-radius: 50%;
+            object-fit: cover;
+        }
+
+        .profile h3 {
+            margin: 0;
+        }
+
+        /* Navigation Menu links */
+        nav {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        nav a {
+            text-decoration: none;
+            color: green;
+            font-weight: bold;
+        }
+
+        nav a:hover {
+            text-decoration: underline;
+        }
+
+        /* Main view column container */
+        #section2 {
+            flex: 1;
+            padding: 30px;
+            color: green;
+            display: flex;
+            flex-direction: column;
+            gap: 30px;
+        }
+
+        #section2 h2,
+        #section2 h3 {
+            margin: 0;
+        }
+
+        /* Core header panel */
+        #add-transaction {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        /* Add Goal form card */
+        #goal-box {
+            padding: 20px;
+            border: 1px solid green;
+            border-radius: 10px;
+            background-color: white;
+            max-width: 500px;
+        }
+
+        #goal-form {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        #goal-form label {
+            font-weight: bold;
+        }
+
+        #goal-form input,
+        #goal-form select {
+            box-sizing: border-box;
+            width: 100%;
+            padding: 10px;
+            border: 1px solid green;
+            border-radius: 5px;
+            font-family: Arial, sans-serif;
+            font-size: 16px;
+        }
+
+        /* Form buttons */
+        #goal-form button {
+            padding: 10px 16px;
+            background-color: green;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        #goal-form button:hover {
+            background-color: darkgreen;
+        }
+
+        #goal-form #cancel-goal {
+            background-color: #ccc;
+            color: black;
+        }
+
+        #goal-form #cancel-goal:hover {
+            background-color: #aaa;
+        }
+
+        /* Mobile layout */
+        @media (max-width: 700px) {
+            #container {
+                flex-direction: column;
+            }
+
+            #section1 {
+                width: auto;
+                border-right: none;
+                border-bottom: 1px solid green;
+            }
+
+            #section2 {
+                padding: 20px;
+            }
+        }
+    </style>
+    
+</html>

@@ -60,3 +60,12 @@ if (loginBtn) {
     });
 }
 
+
+ // Add Goal button routes to the Add Goal page
+const addGoalBtn = document.getElementById('add-goal');
+
+if (addGoalBtn) {
+    addGoalBtn.addEventListener('click', () => {
+        window.location.href = 'add_goal.html';
+    });
+}
