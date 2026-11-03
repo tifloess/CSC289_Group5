@@ -5,7 +5,8 @@ const {
     saveTransaction,
     updateTransaction,
     getTransactionsByUser,
-    getMonthlyTransactions
+    getMonthlyTransactions,
+    getMonthlyStartingBalance
 } = require("./transactionService");
 
 const pool = require("./db");
@@ -115,8 +116,7 @@ app.post("/api/transactions", async (req, res) => {
     }
 });
 
-
- // Update an existing transaction.
+// Update an existing transaction.
 app.put("/api/transactions/:transactionId", async (req, res) => {
     try {
         const transactionId = Number(req.params.transactionId);
@@ -205,13 +205,16 @@ app.put("/api/transactions/:transactionId", async (req, res) => {
     }
 });
 
-
 // Retrieve transactions for a user, optionally filtered by month and year.
 app.get("/api/transactions", async (req, res) => {
     try {
         const { userId, month, year } = req.query;
 
-        if (!userId || !Number.isInteger(Number(userId)) || Number(userId) <= 0) {
+        if (
+            !userId ||
+            !Number.isInteger(Number(userId)) ||
+            Number(userId) <= 0
+        ) {
             return res.status(400).json({
                 error: "A valid positive userId is required."
             });
@@ -266,9 +269,146 @@ app.get("/api/transactions", async (req, res) => {
     }
 });
 
+// Retrieve calculated monthly values for the dashboard.
+app.get("/api/dashboard-summary", async (req, res) => {
+    try {
+        const { userId, month, year } = req.query;
+
+        if (
+            !userId ||
+            !Number.isInteger(Number(userId)) ||
+            Number(userId) <= 0
+        ) {
+            return res.status(400).json({
+                error: "A valid positive userId is required."
+            });
+        }
+
+        const now = new Date();
+
+        const monthNumber = month === undefined
+            ? now.getMonth() + 1
+            : Number(month);
+
+        const yearNumber = year === undefined
+            ? now.getFullYear()
+            : Number(year);
+
+        if (
+            !Number.isInteger(monthNumber) ||
+            monthNumber < 1 ||
+            monthNumber > 12 ||
+            !Number.isInteger(yearNumber) ||
+            yearNumber < 1 ||
+            yearNumber > 9999
+        ) {
+            return res.status(400).json({
+                error: "Provide a valid month (1-12) and year."
+            });
+        }
+
+        const numericUserId = Number(userId);
+
+        // Add together this user's category budgets for the month.
+        const budgetResult = await pool.query(
+            `SELECT COALESCE(SUM(budget_amount), 0) AS monthly_budget
+             FROM budgets
+             WHERE user_id = $1
+               AND budget_month = $2
+               AND budget_year = $3`,
+            [numericUserId, monthNumber, yearNumber]
+        );
+
+        // Retrieve the user's transactions for the selected month.
+        const transactions = await getMonthlyTransactions({
+            userId: numericUserId,
+            balanceMonth: monthNumber,
+            balanceYear: yearNumber
+        });
+
+        // Calculate total income.
+        const monthlyIncome = transactions
+            .filter(
+                transaction => transaction.transaction_type === "Income"
+            )
+            .reduce(
+                (total, transaction) => total + Number(transaction.amount),
+                0
+            );
+
+        // Calculate total expenses.
+        const totalSpent = transactions
+            .filter(
+                transaction => transaction.transaction_type === "Expense"
+            )
+            .reduce(
+                (total, transaction) => total + Number(transaction.amount),
+                0
+            );
+
+        // Retrieve the starting balance, defaulting to zero if none exists.
+        const startingBalanceRecord = await getMonthlyStartingBalance({
+            userId: numericUserId,
+            balanceMonth: monthNumber,
+            balanceYear: yearNumber
+        });
+
+        const startingBalance = startingBalanceRecord
+            ? Number(startingBalanceRecord.starting_balance)
+            : 0;
+
+        const remaining = startingBalance + monthlyIncome - totalSpent;
+
+        // Calculate average daily spending for the selected month.
+        const daysInMonth = new Date(
+            yearNumber,
+            monthNumber,
+            0
+        ).getDate();
+
+        const isCurrentMonth =
+            monthNumber === now.getMonth() + 1 &&
+            yearNumber === now.getFullYear();
+
+        const daysToCalculate = isCurrentMonth
+            ? now.getDate()
+            : daysInMonth;
+
+        const averageDailySpend =
+            totalSpent / Math.max(daysToCalculate, 1);
+
+        return res.status(200).json({
+            userId: numericUserId,
+            month: monthNumber,
+            year: yearNumber,
+            monthlyBudget: Number(
+                Number(budgetResult.rows[0].monthly_budget).toFixed(2)
+            ),
+            monthlyIncome: Number(monthlyIncome.toFixed(2)),
+            totalSpent: Number(totalSpent.toFixed(2)),
+            startingBalance: Number(startingBalance.toFixed(2)),
+            remaining: Number(remaining.toFixed(2)),
+            averageDailySpend: Number(averageDailySpend.toFixed(2))
+        });
+    } catch (error) {
+        console.error(
+            "Failed to retrieve dashboard summary:",
+            error.message
+        );
+
+        return res.status(500).json({
+            error: "Unable to retrieve dashboard summary."
+        });
+    }
+});
+
 // Handle invalid JSON sent by a client.
 app.use((error, req, res, next) => {
-    if (error instanceof SyntaxError && error.status === 400 && "body" in error) {
+    if (
+        error instanceof SyntaxError &&
+        error.status === 400 &&
+        "body" in error
+    ) {
         return res.status(400).json({
             error: "Request body must contain valid JSON."
         });

@@ -2,36 +2,111 @@
 
 BudgetBuddy is a budget tracking application tool which helps create a monthly budget. Track Income and expenses. 
 
-**Local Setup** 
+**Local Environment Setup Detailed**
 
-Open Command Prompt or Git Bash.
-Go to the folder where you want the project:
+**Required Tools:**
 
-cd Desktop
+Node.js
 
-Clone the repository:
+PostgreSQL
 
-git clone https://github.com/tifloess/CSC289_Group5.git
+VSCode and Git
 
-Go into the project:
+**Clone the project in Git and open locally** 
 
-cd CSC289_Group5
+**Install the Node packages to the project root**
 
-Switch to our frontend branch:
+Open the VS Code terminal and run: 
 
-git checkout frontend-setup
+npm install 
 
-Verify you're on the correct branch:
+**Create the database in PostgreSQL** 
 
-git branch
+Create budget_tracker in PGAdmin 
 
-You should see:
+Open Tools -> Query tool and run the following to create the tables and test rows: 
 
-* frontend-setup
+CREATE TABLE users (
 
-  main
-  
-After that, you should have the latest version of the project from the frontend-setup branch.
+    user_id SERIAL PRIMARY KEY,
+    
+    email TEXT UNIQUE NOT NULL
+    
+);
+
+CREATE TABLE categories (
+
+    category_id SERIAL PRIMARY KEY,
+    
+    name TEXT NOT NULL
+    
+);
+
+CREATE TABLE transactions (
+
+    transaction_id SERIAL PRIMARY KEY,
+    
+    user_id INTEGER NOT NULL REFERENCES users(user_id),
+    
+    category_id INTEGER NOT NULL REFERENCES categories(category_id),
+    
+    description TEXT NOT NULL,
+    
+    amount NUMERIC(12,2) NOT NULL CHECK (amount > 0),
+    
+    transaction_date DATE NOT NULL,
+    
+    transaction_type TEXT NOT NULL CHECK (transaction_type IN ('Income', 'Expense')),
+    
+    source TEXT,
+    
+    note TEXT
+    
+);
+
+CREATE TABLE monthly_starting_balances (
+
+    user_id INTEGER NOT NULL REFERENCES users(user_id),
+    
+    starting_balance NUMERIC(12,2) NOT NULL,
+    
+    balance_month INTEGER NOT NULL CHECK (balance_month BETWEEN 1 AND 12),
+    
+    balance_year INTEGER NOT NULL,
+    
+    UNIQUE (user_id, balance_month, balance_year)
+    
+);
+
+INSERT INTO users (user_id, email) VALUES (6, 'test@example.com');
+
+INSERT INTO categories (category_id, name) VALUES (6, 'General');
+
+SELECT setval(pg_get_serial_sequence('users', 'user_id'), 6);
+
+SELECT setval(pg_get_serial_sequence('categories', 'category_id'), 6); 
+
+**In the project root create .env, replace DB_PASSWORD with your PG Admin password**
+
+DB_USER=postgres
+
+DB_PASSWORD=your_postgres_password
+
+DB_HOST=localhost
+
+DB_NAME=budget_tracker
+
+DB_PORT=5432 
+
+**Start the server** 
+
+node server.js 
+
+**Verify it's running**
+
+Open http://localhost:3000/api/health. It should show "status": "ok".
+
+Then open http://localhost:3000/dashboard.html.
 
 **Applicaton Workflow** 
 
