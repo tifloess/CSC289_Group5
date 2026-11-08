@@ -1,3 +1,4 @@
+
 const addButton = document.getElementById("add");
 const transactionTableBody = document.getElementById(
     "transaction-table-body"
@@ -10,6 +11,17 @@ const remainingElement = document.getElementById("remaining");
 const averageDailySpendElement = document.getElementById(
     "average-daily-spend"
 );
+
+// Spending vs. Budget elements.
+const budgetSpentElement = document.getElementById("budget-spent");
+const budgetRemainingElement = document.getElementById(
+    "budget-remaining"
+);
+const budgetUsedPercentageElement = document.getElementById(
+    "budget-used-percentage"
+);
+const budgetProgressElement = document.getElementById("budget-progress");
+const budgetAlertElement = document.getElementById("budget-alert");
 
 // Temporary user ID for integration testing.
 // This will need to come from the authenticated user later.
@@ -43,6 +55,7 @@ async function loadDashboardSummary() {
 
         const summary = await response.json();
 
+        // Update the existing dashboard summary cards.
         if (monthlyBudgetElement) {
             monthlyBudgetElement.textContent =
                 formatCurrency(summary.monthlyBudget);
@@ -62,6 +75,80 @@ async function loadDashboardSummary() {
             averageDailySpendElement.textContent =
                 formatCurrency(summary.averageDailySpend);
         }
+
+        // Update the Spending vs. Budget section.
+        if (budgetSpentElement) {
+            budgetSpentElement.textContent =
+                formatCurrency(summary.totalSpent);
+        }
+
+        if (summary.monthlyBudget > 0) {
+            // Display the remaining monthly budget.
+            if (budgetRemainingElement) {
+                budgetRemainingElement.textContent =
+                    formatCurrency(summary.budgetRemaining);
+            }
+
+            // Display the percentage of the budget used.
+            if (budgetUsedPercentageElement) {
+                budgetUsedPercentageElement.textContent =
+                    `${summary.budgetUsedPercentage}%`;
+            }
+
+            // Update the progress bar.
+            if (budgetProgressElement) {
+                const progress = Math.min(
+                    Math.max(summary.budgetUsedPercentage, 0),
+                    100
+                );
+
+                budgetProgressElement.style.width = `${progress}%`;
+
+                budgetProgressElement.setAttribute(
+                    "aria-valuenow",
+                    progress
+                );
+
+                // Change the progress bar appearance if over budget.
+                if (summary.isOverBudget) {
+                    budgetProgressElement.style.backgroundColor = "#dc3545";
+                } else {
+                    budgetProgressElement.style.backgroundColor = "#4caf50";
+                }
+            }
+
+            // Display an appropriate budget message.
+            if (budgetAlertElement) {
+                if (summary.isOverBudget) {
+                    budgetAlertElement.textContent =
+                        `Warning: You are ${formatCurrency(
+                            Math.abs(summary.budgetRemaining)
+                        )} over your monthly budget.`;
+                } else {
+                    budgetAlertElement.textContent =
+                        "You are within your monthly budget.";
+                }
+            }
+        } else {
+            // Handle users who have not created a monthly budget.
+            if (budgetRemainingElement) {
+                budgetRemainingElement.textContent = "No budget set";
+            }
+
+            if (budgetUsedPercentageElement) {
+                budgetUsedPercentageElement.textContent = "N/A";
+            }
+
+            if (budgetProgressElement) {
+                budgetProgressElement.style.width = "0%";
+                budgetProgressElement.setAttribute("aria-valuenow", "0");
+            }
+
+            if (budgetAlertElement) {
+                budgetAlertElement.textContent =
+                    "Set a monthly budget to track your spending.";
+            }
+        }
     } catch (error) {
         console.error("Error loading dashboard summary:", error);
 
@@ -69,7 +156,11 @@ async function loadDashboardSummary() {
             monthlyBudgetElement,
             totalSpendElement,
             remainingElement,
-            averageDailySpendElement
+            averageDailySpendElement,
+            budgetSpentElement,
+            budgetRemainingElement,
+            budgetUsedPercentageElement,
+            budgetAlertElement
         ];
 
         summaryElements.forEach((element) => {

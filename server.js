@@ -346,6 +346,24 @@ app.get("/api/dashboard-summary", async (req, res) => {
                 0
             );
 
+        // Calculate the remaining monthly budget.
+        const monthlyBudget = Number(
+            Number(budgetResult.rows[0].monthly_budget).toFixed(2)
+        );
+
+        const budgetRemaining = monthlyBudget > 0
+            ? Number((monthlyBudget - totalSpent).toFixed(2))
+            : null;
+
+        // Calculate the percentage of the budget that has been used.
+        const budgetUsedPercentage = monthlyBudget > 0
+            ? Number(((totalSpent / monthlyBudget) * 100).toFixed(2))
+            : null;
+
+        // Check whether spending has exceeded an established budget.
+        const isOverBudget =
+            monthlyBudget > 0 && totalSpent > monthlyBudget;
+
         // Retrieve the starting balance, defaulting to zero if none exists.
         const startingBalanceRecord = await getMonthlyStartingBalance({
             userId: numericUserId,
@@ -381,11 +399,12 @@ app.get("/api/dashboard-summary", async (req, res) => {
             userId: numericUserId,
             month: monthNumber,
             year: yearNumber,
-            monthlyBudget: Number(
-                Number(budgetResult.rows[0].monthly_budget).toFixed(2)
-            ),
+            monthlyBudget,
             monthlyIncome: Number(monthlyIncome.toFixed(2)),
             totalSpent: Number(totalSpent.toFixed(2)),
+            budgetRemaining,
+            budgetUsedPercentage,
+            isOverBudget,
             startingBalance: Number(startingBalance.toFixed(2)),
             remaining: Number(remaining.toFixed(2)),
             averageDailySpend: Number(averageDailySpend.toFixed(2))
