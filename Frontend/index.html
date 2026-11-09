@@ -8,7 +8,7 @@
 </head>
 
 <body>
-    <container>
+    <div class="container">
         <h1>Budget Buddy</h1>
 
         <div id="login">
@@ -18,23 +18,92 @@
             <button type="button" id="register-btn">Register</button>
             <button type="button" id="forgot-btn">Forgot Password</button>
         </div>
-    </container>
+    </div>
 </body>
 
 <style>
-    h1 {
-        color: Green;
-        display: flex;
-        justify-content: center;
-    }
-
-    #login {
+    /* Main page setup matching registration and dashboard */
+    body {
+        background-color: tan;
+        margin: 0;
+        padding: 0;
+        font-family: Arial, sans-serif;
         display: flex;
         justify-content: center;
         align-items: center;
+        min-height: 100vh;
+    }
+
+    /* Centered white login panel card */
+    .container {
+        background-color: white;
+        padding: 40px;
+        border: 1px solid green;
+        border-radius: 10px;
+        width: 320px;
+        box-sizing: border-box;
+    }
+
+    h1 {
+        color: green;
+        text-align: center;
+        margin: 0 0 25px 0;
+    }
+
+    /* Vertical stack layout for core form content */
+    #login {
+        display: flex;
         flex-direction: column;
-        margin-top: 20px;
-        gap: 10px;
+        gap: 15px;
+    }
+
+    /* Input text formatting fields */
+    input {
+        padding: 10px;
+        border: 1px solid green;
+        border-radius: 5px;
+        font-size: 1rem;
+        outline: none;
+    }
+
+    /* Core Action Primary Button */
+    #login-btn {
+        padding: 10px;
+        background-color: green;
+        color: white;
+        border: none;
+        border-radius: 5px;
+        font-size: 1rem;
+        font-weight: bold;
+        cursor: pointer;
+    }
+
+    /* Secondary Navigation Link Button */
+    #register-btn {
+        padding: 10px;
+        background-color: white;
+        color: green;
+        border: 1px solid green;
+        border-radius: 5px;
+        font-size: 1rem;
+        font-weight: bold;
+        cursor: pointer;
+    }
+
+    /* Minimal Text/Link Style button layout */
+    #forgot-btn {
+        background: none;
+        border: none;
+        color: green;
+        font-size: 0.9rem;
+        text-decoration: none;
+        cursor: pointer;
+        margin-top: 5px;
+        font-weight: bold;
+    }
+
+    #forgot-btn:hover {
+        text-decoration: underline;
     }
 </style>
 

@@ -4,10 +4,11 @@
     <script src="index.js" defer></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Manage Account</title>
+    <title>Manage Goals</title>
 </head>
 <body>
-    <container>
+    <div id="container">
+        <!-- Navigation Sidebar -->
         <section id="section1">
             <h1>Budget Buddy</h1>
 
@@ -23,64 +24,145 @@
                 <a href="index.html">Logout</a>
             </nav>
         </section>
+
+        <!-- Main Content Area -->
         <section id="section2">
-            <div>
             <h2>Manage Goals</h2>
+
             <div class="box1">
-                <p><strong>Current Goals:</strong></p>
+                <h3>Current Goals</h3>
                 <ul>
                     <li>Save $500 for vacation</li>
                     <li>Pay off credit card debt</li>
                 </ul>
-                <button id="add-goal">Add Goal</button>
+                <button class="goal-btn" id="add-goal" type="button">Add Goal</button>
             </div>
         </section>
-    </container>
+    </div>
 </body>
 <style>
+    /* Main page layout matching dashboard */
     #container {
         display: flex;
+        background-color: tan;
+        min-height: 100vh; /* Stretches the tan background to fill the screen */
+        font-family: Arial, sans-serif;
     }
 
-    /* Sidebar */
+    /* Sidebar Styling */
     #section1 {
-        width: 200px;
+        width: 220px;
         padding: 20px;
-        border-right: 1px solid;
-    }
-
-    #section1 h1 {
-        margin-bottom: 40px;
-    }
-
-    /* Navigation links */
-    nav {
+        border-right: 1px solid green;
         display: flex;
         flex-direction: column;
-        margin-top: 40px;
         gap: 30px;
     }
 
-    #section2 {
-        flex: 1;
-        padding: 20px;
+    #section1 h1 {
+        margin: 0;
+        color: green;
     }
 
-    .box1 {
-        display: flex;
-        flex-direction: column;
-        gap: 20px;
-        margin-top: 30px;
-        border: 1px solid;
-    }
-
+    /* Profile Block */
     .profile {
         display: flex;
         flex-direction: column;
         align-items: center;
-        margin-top: 20px;
-        border: 1px solid;
+        gap: 10px;
+        padding: 15px;
+        border: 1px solid green;
+        border-radius: 8px;
+        color: green;
     }
 
+    .profile img {
+        width: 70px;
+        height: 70px;
+        border-radius: 50%;
+        object-fit: cover;
+    }
+
+    .profile h3 {
+        margin: 0;
+    }
+
+    /* Navigation Links */
+    nav {
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+    }
+
+    nav a {
+        text-decoration: none;
+        color: green;
+        font-weight: bold;
+    }
+
+    nav a:hover {
+        text-decoration: underline;
+    }
+
+    /* Main Content Area */
+    #section2 {
+        flex: 1;
+        padding: 30px;
+        color: green;
+        display: flex;
+        flex-direction: column;
+        gap: 30px;
+    }
+
+    #section2 h2 {
+        margin: 0;
+    }
+
+    /* Goals Card White Layout Box */
+    .box1 {
+        border: 1px solid green;
+        border-radius: 10px;
+        background-color: white;
+        padding: 30px;
+        max-width: 500px;
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+    }
+
+    .box1 h3 {
+        margin: 0;
+        color: green;
+        border-bottom: 1px solid green;
+        padding-bottom: 10px;
+    }
+
+    /* Target customized list spacing details */
+    .box1 ul {
+        margin: 0;
+        padding-left: 20px;
+        color: black; /* Kept text elements black for contrast on white cards */
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        font-size: 1.1rem;
+    }
+
+    .box1 li::marker {
+        color: green; /* Green customized bullet points */
+    }
+
+    /* Action button design matching core application rules */
+    #add-goal {
+        align-self: flex-start;
+        padding: 10px 20px;
+        border-radius: 5px;
+        background-color: green;
+        color: white;
+        border: none;
+        font-weight: bold;
+        font-size: 1rem;
+        cursor: pointer;
+    }
 </style>
 </html>
