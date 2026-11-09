@@ -8,6 +8,10 @@ const {
     getMonthlyTransactions,
     getMonthlyStartingBalance
 } = require("./transactionService");
+const {
+    saveGoal,
+    getGoalsByUser
+} = require("./goalService");
 
 const pool = require("./db");
 
@@ -421,6 +425,95 @@ app.get("/api/dashboard-summary", async (req, res) => {
     }
 });
 
+// Save a new savings goal.
+app.post("/api/goals", async (req, res) => {
+    try {
+        const {
+            userId,
+            goalName,
+            targetAmount,
+            goalCategory,
+            targetDate
+        } = req.body;
+
+        if (
+            userId == null ||
+            !goalName ||
+            targetAmount == null
+        ) {
+            return res.status(400).json({
+                error: "userId, goalName, and targetAmount are required."
+            });
+        }
+
+        if (
+            !Number.isInteger(Number(userId)) ||
+            Number(userId) <= 0
+        ) {
+            return res.status(400).json({
+                error: "userId must be a positive integer."
+            });
+        }
+
+        if (
+            typeof targetAmount !== "number" ||
+            !Number.isFinite(targetAmount) ||
+            targetAmount <= 0
+        ) {
+            return res.status(400).json({
+                error: "targetAmount must be a positive number."
+            });
+        }
+
+        const goal = await saveGoal({
+            userId: Number(userId),
+            goalName: goalName.trim(),
+            targetAmount,
+            goalCategory,
+            targetDate
+        });
+
+        return res.status(201).json({
+            message: "Savings goal saved successfully.",
+            goal
+        });
+    } catch (error) {
+        console.error("Failed to save savings goal:", error.message);
+
+        return res.status(500).json({
+            error: "Unable to save savings goal."
+        });
+    }
+});
+
+// Retrieve savings goals for a user.
+app.get("/api/goals", async (req, res) => {
+    try {
+        const { userId } = req.query;
+
+        if (
+            !userId ||
+            !Number.isInteger(Number(userId)) ||
+            Number(userId) <= 0
+        ) {
+            return res.status(400).json({
+                error: "A valid positive userId is required."
+            });
+        }
+
+        const goals = await getGoalsByUser(Number(userId));
+
+        return res.status(200).json({
+            goals
+        });
+    } catch (error) {
+        console.error("Failed to retrieve savings goals:", error.message);
+
+        return res.status(500).json({
+            error: "Unable to retrieve savings goals."
+        });
+    }
+});
 // Handle invalid JSON sent by a client.
 app.use((error, req, res, next) => {
     if (

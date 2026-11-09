@@ -1,7 +1,9 @@
+```html
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <script src="index.js" defer></script>
+    <script src="manage.js" defer></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Manage Goals</title>
@@ -31,21 +33,24 @@
 
             <div class="box1">
                 <h3>Current Goals</h3>
-                <ul>
-                    <li>Save $500 for vacation</li>
-                    <li>Pay off credit card debt</li>
+
+                <!-- JavaScript will load saved goals here -->
+                <ul id="goals-list">
+                    <li>Loading goals...</li>
                 </ul>
+
                 <button class="goal-btn" id="add-goal" type="button">Add Goal</button>
             </div>
         </section>
     </div>
 </body>
+
 <style>
     /* Main page layout matching dashboard */
     #container {
         display: flex;
         background-color: tan;
-        min-height: 100vh; /* Stretches the tan background to fill the screen */
+        min-height: 100vh;
         font-family: Arial, sans-serif;
     }
 
@@ -141,7 +146,7 @@
     .box1 ul {
         margin: 0;
         padding-left: 20px;
-        color: black; /* Kept text elements black for contrast on white cards */
+        color: black;
         display: flex;
         flex-direction: column;
         gap: 10px;
@@ -149,7 +154,7 @@
     }
 
     .box1 li::marker {
-        color: green; /* Green customized bullet points */
+        color: green;
     }
 
     /* Action button design matching core application rules */
