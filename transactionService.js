@@ -1,4 +1,3 @@
-
 const pool = require("./db");
 
 // Save a new transaction to PostgreSQL.
@@ -46,10 +45,15 @@ async function saveTransaction({
 // Retrieve all transactions belonging to a user.
 async function getTransactionsByUser(userId) {
     const query = `
-        SELECT *
-        FROM transactions
-        WHERE user_id = $1
-        ORDER BY transaction_date DESC, transaction_id DESC;
+        SELECT
+            t.*,
+            COALESCE(c.category_name, 'Uncategorized') AS category_name
+        FROM transactions t
+        LEFT JOIN categories c
+            ON t.category_id = c.category_id
+            AND t.user_id = c.user_id
+        WHERE t.user_id = $1
+        ORDER BY t.transaction_date DESC, t.transaction_id DESC;
     `;
 
     const result = await pool.query(query, [userId]);
@@ -64,14 +68,19 @@ async function getMonthlyTransactions({
     balanceYear
 }) {
     const query = `
-        SELECT *
-        FROM transactions
-        WHERE user_id = $1
-          AND transaction_date >= make_date($3, $2, 1)
-          AND transaction_date < (
+        SELECT
+            t.*,
+            COALESCE(c.category_name, 'Uncategorized') AS category_name
+        FROM transactions t
+        LEFT JOIN categories c
+            ON t.category_id = c.category_id
+            AND t.user_id = c.user_id
+        WHERE t.user_id = $1
+          AND t.transaction_date >= make_date($3, $2, 1)
+          AND t.transaction_date < (
               make_date($3, $2, 1) + INTERVAL '1 month'
           )
-        ORDER BY transaction_date DESC, transaction_id DESC;
+        ORDER BY t.transaction_date DESC, t.transaction_id DESC;
     `;
 
     const values = [
@@ -85,8 +94,7 @@ async function getMonthlyTransactions({
     return result.rows;
 }
 
-
- // Update an existing transaction belonging to a specific user.
+// Update an existing transaction belonging to a specific user.
 async function updateTransaction({
     transactionId,
     userId,

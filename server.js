@@ -1,4 +1,3 @@
-
 const express = require("express");
 
 const {
@@ -108,10 +107,10 @@ app.post("/api/transactions", async (req, res) => {
             transaction
         });
     } catch (error) {
-        console.error("Failed to save transaction:", error.message);
+        console.error("Failed to save transaction:", error);
 
         return res.status(500).json({
-            error: "Unable to save transaction."
+            error: error.message
         });
     }
 });
@@ -357,7 +356,9 @@ app.get("/api/dashboard-summary", async (req, res) => {
             ? Number(startingBalanceRecord.starting_balance)
             : 0;
 
-        const remaining = startingBalance + monthlyIncome - totalSpent;
+        // Calculate the remaining monthly budget.
+        const monthlyBudget = Number(budgetResult.rows[0].monthly_budget);
+        const remaining = monthlyBudget - totalSpent;
 
         // Calculate average daily spending for the selected month.
         const daysInMonth = new Date(
@@ -381,9 +382,7 @@ app.get("/api/dashboard-summary", async (req, res) => {
             userId: numericUserId,
             month: monthNumber,
             year: yearNumber,
-            monthlyBudget: Number(
-                Number(budgetResult.rows[0].monthly_budget).toFixed(2)
-            ),
+            monthlyBudget: Number(monthlyBudget.toFixed(2)),
             monthlyIncome: Number(monthlyIncome.toFixed(2)),
             totalSpent: Number(totalSpent.toFixed(2)),
             startingBalance: Number(startingBalance.toFixed(2)),
@@ -398,6 +397,330 @@ app.get("/api/dashboard-summary", async (req, res) => {
 
         return res.status(500).json({
             error: "Unable to retrieve dashboard summary."
+        });
+    }
+});
+
+// Retrieve categories for the budget dropdown.
+app.get("/api/categories", async (req, res) => {
+    try {
+        const { userId } = req.query;
+
+        if (
+            !userId ||
+            !Number.isInteger(Number(userId)) ||
+            Number(userId) <= 0
+        ) {
+            return res.status(400).json({
+                error: "A valid positive userId is required."
+            });
+        }
+
+        const result = await pool.query(
+            `SELECT category_id, category_name
+             FROM categories
+             WHERE user_id = $1
+             ORDER BY category_name`,
+            [Number(userId)]
+        );
+
+        return res.status(200).json({
+            categories: result.rows
+        });
+    } catch (error) {
+        console.error("Failed to retrieve categories:", error);
+
+        return res.status(500).json({
+            error: "Unable to retrieve categories."
+        });
+    }
+});
+
+// Retrieve saved budgets for a selected month.
+app.get("/api/budgets", async (req, res) => {
+    try {
+        const { userId, month, year } = req.query;
+
+        if (
+            !userId ||
+            !Number.isInteger(Number(userId)) ||
+            Number(userId) <= 0
+        ) {
+            return res.status(400).json({
+                error: "A valid positive userId is required."
+            });
+        }
+
+        const now = new Date();
+        const monthNumber = month === undefined
+            ? now.getMonth() + 1
+            : Number(month);
+        const yearNumber = year === undefined
+            ? now.getFullYear()
+            : Number(year);
+
+        if (
+            !Number.isInteger(monthNumber) ||
+            monthNumber < 1 ||
+            monthNumber > 12 ||
+            !Number.isInteger(yearNumber) ||
+            yearNumber < 1 ||
+            yearNumber > 9999
+        ) {
+            return res.status(400).json({
+                error: "Provide a valid month and year."
+            });
+        }
+
+        const result = await pool.query(
+            `SELECT
+                b.budget_id,
+                b.category_id,
+                c.category_name,
+                b.budget_amount,
+                b.budget_month,
+                b.budget_year
+             FROM budgets b
+             LEFT JOIN categories c
+                ON b.category_id = c.category_id
+                AND b.user_id = c.user_id
+             WHERE b.user_id = $1
+               AND b.budget_month = $2
+               AND b.budget_year = $3
+             ORDER BY c.category_name`,
+            [Number(userId), monthNumber, yearNumber]
+        );
+
+        return res.status(200).json({
+            budgets: result.rows
+        });
+    } catch (error) {
+        console.error("Failed to retrieve budgets:", error);
+
+        return res.status(500).json({
+            error: "Unable to retrieve budgets."
+        });
+    }
+});
+
+// Save a new budget or update an existing category budget.
+app.post("/api/budgets", async (req, res) => {
+    try {
+        const {
+            userId,
+            categoryId,
+            budgetAmount,
+            month,
+            year
+        } = req.body;
+
+        if (
+            !Number.isInteger(Number(userId)) ||
+            Number(userId) <= 0 ||
+            !Number.isInteger(Number(categoryId)) ||
+            Number(categoryId) <= 0 ||
+            !Number.isFinite(Number(budgetAmount)) ||
+            Number(budgetAmount) <= 0 ||
+            !Number.isInteger(Number(month)) ||
+            Number(month) < 1 ||
+            Number(month) > 12 ||
+            !Number.isInteger(Number(year)) ||
+            Number(year) < 1 ||
+            Number(year) > 9999
+        ) {
+            return res.status(400).json({
+                error: "Provide a valid user, category, budget amount, month, and year."
+            });
+        }
+
+        const numericUserId = Number(userId);
+        const numericCategoryId = Number(categoryId);
+        const numericAmount = Number(budgetAmount);
+        const numericMonth = Number(month);
+        const numericYear = Number(year);
+
+        // Make sure the category belongs to this user.
+        const categoryResult = await pool.query(
+            `SELECT category_id
+             FROM categories
+             WHERE category_id = $1
+               AND user_id = $2`,
+            [numericCategoryId, numericUserId]
+        );
+
+        if (categoryResult.rows.length === 0) {
+            return res.status(404).json({
+                error: "Category not found for this user."
+            });
+        }
+
+        // Check whether this category already has a budget for this month.
+        const existingBudget = await pool.query(
+            `SELECT budget_id
+             FROM budgets
+             WHERE user_id = $1
+               AND category_id = $2
+               AND budget_month = $3
+               AND budget_year = $4
+             ORDER BY budget_id
+             LIMIT 1`,
+            [
+                numericUserId,
+                numericCategoryId,
+                numericMonth,
+                numericYear
+            ]
+        );
+
+        let result;
+
+        if (existingBudget.rows.length > 0) {
+            // Update the existing budget.
+            result = await pool.query(
+                `UPDATE budgets
+                 SET budget_amount = $1
+                 WHERE budget_id = $2
+                 RETURNING *`,
+                [numericAmount, existingBudget.rows[0].budget_id]
+            );
+        } else {
+            // Insert a new budget.
+            result = await pool.query(
+                `INSERT INTO budgets (
+                    user_id,
+                    category_id,
+                    budget_amount,
+                    budget_month,
+                    budget_year
+                 )
+                 VALUES ($1, $2, $3, $4, $5)
+                 RETURNING *`,
+                [
+                    numericUserId,
+                    numericCategoryId,
+                    numericAmount,
+                    numericMonth,
+                    numericYear
+                ]
+            );
+        }
+
+        return res.status(200).json({
+            message: "Budget saved successfully.",
+            budget: result.rows[0]
+        });
+    } catch (error) {
+        console.error("Failed to save budget:", error);
+
+        return res.status(500).json({
+            error: "Unable to save budget."
+        });
+    }
+});
+
+// Retrieve spending warnings for a user's monthly category budgets.
+app.get("/api/spending-warnings", async (req, res) => {
+    try {
+        const { userId, month, year } = req.query;
+
+        if (
+            !userId ||
+            !Number.isInteger(Number(userId)) ||
+            Number(userId) <= 0
+        ) {
+            return res.status(400).json({
+                error: "A valid positive userId is required."
+            });
+        }
+
+        const now = new Date();
+
+        const monthNumber = month === undefined
+            ? now.getMonth() + 1
+            : Number(month);
+
+        const yearNumber = year === undefined
+            ? now.getFullYear()
+            : Number(year);
+
+        if (
+            !Number.isInteger(monthNumber) ||
+            monthNumber < 1 ||
+            monthNumber > 12 ||
+            !Number.isInteger(yearNumber) ||
+            yearNumber < 1 ||
+            yearNumber > 9999
+        ) {
+            return res.status(400).json({
+                error: "Provide a valid month and year."
+            });
+        }
+
+        const result = await pool.query(
+            `SELECT
+                b.budget_id,
+                b.category_id,
+                c.category_name,
+                b.budget_amount,
+                COALESCE(SUM(t.amount), 0) AS total_spent
+             FROM budgets b
+             LEFT JOIN categories c
+                ON b.category_id = c.category_id
+                AND b.user_id = c.user_id
+             LEFT JOIN transactions t
+                ON t.category_id = b.category_id
+                AND t.user_id = b.user_id
+                AND t.transaction_type = 'Expense'
+                AND t.transaction_date >= make_date($3, $2, 1)
+                AND t.transaction_date < (
+                    make_date($3, $2, 1) + INTERVAL '1 month'
+                )
+             WHERE b.user_id = $1
+                AND b.budget_month = $2
+                AND b.budget_year = $3
+             GROUP BY
+                b.budget_id,
+                b.category_id,
+                c.category_name,
+                b.budget_amount
+             ORDER BY c.category_name`,
+            [Number(userId), monthNumber, yearNumber]
+        );
+
+        const warnings = result.rows.map((row) => {
+            const budgetAmount = Number(row.budget_amount);
+            const totalSpent = Number(row.total_spent);
+            const percentage = budgetAmount > 0
+                ? (totalSpent / budgetAmount) * 100
+                : 0;
+
+            let status = "On track";
+
+            if (percentage >= 100) {
+                status = "Over budget";
+            } else if (percentage >= 80) {
+                status = "Approaching limit";
+            }
+
+            return {
+                budgetId: row.budget_id,
+                categoryId: row.category_id,
+                categoryName: row.category_name || "Uncategorized",
+                budgetAmount,
+                totalSpent,
+                percentage: Number(percentage.toFixed(2)),
+                remaining: Number((budgetAmount - totalSpent).toFixed(2)),
+                status
+            };
+        });
+
+        return res.status(200).json({ warnings });
+
+    } catch (error) {
+        console.error("Failed to retrieve spending warnings:", error);
+
+        return res.status(500).json({
+            error: "Unable to retrieve spending warnings."
         });
     }
 });
