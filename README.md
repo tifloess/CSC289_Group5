@@ -78,6 +78,22 @@ CREATE TABLE monthly_starting_balances (
     
 );
 
+CREATE TABLE budgets (
+
+    budget_id     SERIAL PRIMARY KEY,
+
+    user_id       INTEGER NOT NULL REFERENCES users(user_id),
+
+    category_id   INTEGER REFERENCES categories(category_id),
+
+    budget_month  INTEGER NOT NULL CHECK (budget_month BETWEEN 1 AND 12),
+
+    budget_year   INTEGER NOT NULL,
+
+    budget_amount NUMERIC(12,2) NOT NULL CHECK (budget_amount >= 0)
+    
+);
+
 INSERT INTO users (user_id, email) VALUES (6, 'test@example.com');
 
 INSERT INTO categories (category_id, name) VALUES (6, 'General');
