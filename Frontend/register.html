@@ -1,10 +1,11 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <script src="index.js" defer></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Registration</title>
+    <script src="index.js" defer></script>
 </head>
 
 <body>
@@ -13,13 +14,47 @@
         <h2>Register</h2>
 
         <form id="register-form">
-            <input type="email" id="reg-email" placeholder="Email">
 
-            <input type="password" id="reg-password" placeholder="Password">
+            <!-- Registration feedback message -->
+            <p id="register-message" role="alert"></p>
 
-            <button type="submit" id="register-btn">Register</button>
+            <!-- Username field -->
+            <input
+                type="text"
+                id="reg-username"
+                placeholder="Username"
+                autocomplete="username"
+                required
+            >
 
-            <button type="button" id="cancel-btn">Back to Login</button>
+            <!-- Email field -->
+            <input
+                type="email"
+                id="reg-email"
+                placeholder="Email"
+                autocomplete="email"
+                required
+            >
+
+            <!-- Password field -->
+            <input
+                type="password"
+                id="reg-password"
+                placeholder="Password (minimum 8 characters)"
+                autocomplete="new-password"
+                minlength="8"
+                required
+            >
+
+            <!-- Registration buttons -->
+            <button type="submit" id="register-btn">
+                Register
+            </button>
+
+            <button type="button" id="cancel-btn">
+                Back to Login
+            </button>
+
         </form>
     </div>
 </body>
@@ -65,13 +100,20 @@
         gap: 15px;
     }
 
-    /* Inputs fields formatting */
+    /* Input fields formatting */
     input {
         padding: 10px;
         border: 1px solid green;
         border-radius: 5px;
         font-size: 1rem;
         outline: none;
+    }
+
+    /* Registration feedback message */
+    #register-message {
+        margin: 0;
+        text-align: center;
+        color: green;
     }
 
     /* Core Action Button styling */

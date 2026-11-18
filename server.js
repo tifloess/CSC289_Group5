@@ -1,5 +1,6 @@
 
 const express = require("express");
+const bcrypt = require("bcrypt");
 
 const {
     saveTransaction,
@@ -38,6 +39,85 @@ app.get("/api/health", async (req, res) => {
 
         res.status(500).json({
             error: "Database connection failed."
+        });
+    }
+});
+// Register a new BudgetBuddy user.
+app.post("/api/register", async (req, res) => {
+    try {
+        const { username, email, password } = req.body;
+
+        // Make sure all required fields are provided.
+        if (
+            typeof username !== "string" ||
+            typeof email !== "string" ||
+            typeof password !== "string" ||
+            !username.trim() ||
+            !email.trim() ||
+            !password
+        ) {
+            return res.status(400).json({
+                error: "Username, email, and password are required."
+            });
+        }
+
+        const cleanUsername = username.trim();
+        const cleanEmail = email.trim().toLowerCase();
+
+        // Validate the email address.
+        if (!cleanEmail.includes("@")) {
+            return res.status(400).json({
+                error: "Please provide a valid email address."
+            });
+        }
+
+        // Require passwords to contain at least 8 characters.
+        if (password.length < 8) {
+            return res.status(400).json({
+                error: "Password must be at least 8 characters long."
+            });
+        }
+
+        // Hash the password before storing it.
+        const passwordHash = await bcrypt.hash(password, 12);
+
+        // Save the new user in PostgreSQL.
+        const result = await pool.query(
+            `INSERT INTO users (username, email, password_hash)
+             VALUES ($1, $2, $3)
+             RETURNING user_id, username, email`,
+            [cleanUsername, cleanEmail, passwordHash]
+        );
+
+        return res.status(201).json({
+            message: "Account created successfully.",
+            user: result.rows[0]
+        });
+
+    } catch (error) {
+        // Handle duplicate usernames and email addresses.
+        if (error.code === "23505") {
+            if (error.constraint === "uq_users_email") {
+                return res.status(409).json({
+                    error: "An account with this email already exists."
+                });
+            }
+
+            if (error.constraint === "uq_users_username") {
+                return res.status(409).json({
+                    error: "This username is already taken."
+                });
+            }
+
+            return res.status(409).json({
+                error: "This account information is already in use."
+            });
+        }
+
+        console.error("Registration error:", error.message);
+
+        return res.status(500).json({
+            error: "Unable to create account at this time."
         });
     }
 });
