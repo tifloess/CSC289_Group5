@@ -1,5 +1,8 @@
 
-// Registration form
+// ==========================================
+// REGISTRATION FORM
+// ==========================================
+
 const registerForm = document.getElementById("register-form");
 const registerMessage = document.getElementById("register-message");
 const registerBtn = document.getElementById("register-btn");
@@ -33,7 +36,6 @@ if (registerForm) {
 
             const result = await response.json();
 
-            // Display any error returned by the server.
             if (!response.ok) {
                 throw new Error(result.error || "Registration failed.");
             }
@@ -48,18 +50,20 @@ if (registerForm) {
             registerForm.reset();
 
         } catch (error) {
-            // Display registration errors.
             registerMessage.textContent = error.message;
             registerMessage.style.color = "red";
 
         } finally {
-            // Restore the registration button.
             registerBtn.disabled = false;
             registerBtn.textContent = "Register";
         }
     });
 }
 
+
+// ==========================================
+// REGISTER BUTTON
+// ==========================================
 
 // Register button routes from login page to registration page.
 const loginRegisterBtn = document.getElementById("register-btn");
@@ -71,7 +75,10 @@ if (loginRegisterBtn && !registerForm) {
 }
 
 
-// Cancel button routes back to login.
+// ==========================================
+// CANCEL BUTTON
+// ==========================================
+
 const cancelBtn = document.getElementById("cancel-btn");
 
 if (cancelBtn) {
@@ -81,7 +88,10 @@ if (cancelBtn) {
 }
 
 
-// Forgot password button routes to password recovery.
+// ==========================================
+// FORGOT PASSWORD BUTTON
+// ==========================================
+
 const forgotBtn = document.getElementById("forgot-btn");
 
 if (forgotBtn) {
@@ -91,17 +101,89 @@ if (forgotBtn) {
 }
 
 
-// Login button routes to dashboard.
+// ==========================================
+// LOGIN FUNCTIONALITY
+// ==========================================
+
 const loginBtn = document.getElementById("login-btn");
 
 if (loginBtn) {
-    loginBtn.addEventListener("click", () => {
-        window.location.href = "dashboard.html";
+
+    // Find or create an area to display login messages.
+    let loginMessage = document.getElementById("login-message");
+
+    if (!loginMessage) {
+        loginMessage = document.createElement("p");
+        loginMessage.id = "login-message";
+        loginBtn.insertAdjacentElement("afterend", loginMessage);
+    }
+
+    loginBtn.addEventListener("click", async () => {
+
+        // Get the login form values.
+        const username = document.getElementById("username").value.trim();
+        const password = document.getElementById("password").value;
+
+        // Make sure both fields contain information.
+        if (!username || !password) {
+            loginMessage.textContent =
+                "Please enter your username/email and password.";
+
+            loginMessage.style.color = "red";
+            return;
+        }
+
+        // Prevent multiple login attempts.
+        loginBtn.disabled = true;
+        loginBtn.textContent = "Logging In...";
+        loginMessage.textContent = "";
+
+        try {
+            // Send login information to the server.
+            const response = await fetch("/api/login", {
+                method: "POST",
+                credentials: "same-origin",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    username,
+                    password
+                })
+            });
+
+            const result = await response.json();
+
+            // Display any login errors returned by the server.
+            if (!response.ok) {
+                throw new Error(
+                    result.error || "Login failed. Please try again."
+                );
+            }
+
+            // Display successful login message.
+            loginMessage.textContent = "Login successful! Redirecting...";
+            loginMessage.style.color = "green";
+
+            // Send the authenticated user to the dashboard.
+            window.location.href = "dashboard.html";
+
+        } catch (error) {
+            loginMessage.textContent = error.message;
+            loginMessage.style.color = "red";
+
+        } finally {
+            loginBtn.disabled = false;
+            loginBtn.textContent = "Login";
+        }
     });
 }
 
 
-// Add Goal button routes to the Add Goal page.
+// ==========================================
+// ADD GOAL BUTTON
+// ==========================================
+
 const addGoalBtn = document.getElementById("add-goal");
 
 if (addGoalBtn) {

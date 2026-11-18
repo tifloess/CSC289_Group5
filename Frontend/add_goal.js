@@ -2,18 +2,15 @@
 const form = document.getElementById("goal-form");
 const cancelButton = document.getElementById("cancel-goal");
 
-// Temporary testing user ID.
-// This matches the user ID used by the transaction page.
-const userId = 6;
-
 // Handle saving a new savings goal.
 form.addEventListener("submit", async (event) => {
     event.preventDefault();
 
     const goal = {
-        userId: userId,
         goalName: document.getElementById("goalName").value.trim(),
-        targetAmount: Number(document.getElementById("goalAmount").value),
+        targetAmount: Number(
+            document.getElementById("goalAmount").value
+        ),
         goalCategory: document.getElementById("goalCategory").value,
         targetDate: document.getElementById("targetDate").value
     };
@@ -21,16 +18,24 @@ form.addEventListener("submit", async (event) => {
     try {
         const response = await fetch("/api/goals", {
             method: "POST",
+            credentials: "same-origin",
             headers: {
                 "Content-Type": "application/json"
             },
             body: JSON.stringify(goal)
         });
 
+        if (response.status === 401) {
+            window.location.href = "index.html";
+            return;
+        }
+
         const result = await response.json();
 
         if (!response.ok) {
-            throw new Error(result.error || "Unable to save savings goal.");
+            throw new Error(
+                result.error || "Unable to save savings goal."
+            );
         }
 
         alert("Savings goal saved successfully!");

@@ -1,6 +1,10 @@
 
+require("dotenv").config();
+
 const express = require("express");
 const bcrypt = require("bcrypt");
+const session = require("express-session");
+const PostgreSqlStore = require("connect-pg-simple")(session);
 
 const {
     saveTransaction,
@@ -9,6 +13,7 @@ const {
     getMonthlyTransactions,
     getMonthlyStartingBalance
 } = require("./transactionService");
+
 const {
     saveGoal,
     getGoalsByUser
@@ -21,6 +26,35 @@ const PORT = process.env.PORT || 3000;
 
 // Parse incoming JSON request bodies.
 app.use(express.json());
+
+// Store login sessions in PostgreSQL so they survive server restarts.
+app.use(session({
+    store: new PostgreSqlStore({
+        pool: pool,
+        tableName: "user_sessions",
+        createTableIfMissing: true
+    }),
+    secret: process.env.SESSION_SECRET,
+    resave: false,
+    saveUninitialized: false,
+    cookie: {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax",
+        maxAge: 1000 * 60 * 60 * 2
+    }
+}));
+
+// Require a valid login session before accessing private BudgetBuddy data.
+function requireAuth(req, res, next) {
+    if (!req.session || !req.session.userId) {
+        return res.status(401).json({
+            error: "Please log in to continue."
+        });
+    }
+
+    next();
+}
 
 // Serve the BudgetBuddy frontend files.
 app.use(express.static("Frontend"));
@@ -42,6 +76,7 @@ app.get("/api/health", async (req, res) => {
         });
     }
 });
+
 // Register a new BudgetBuddy user.
 app.post("/api/register", async (req, res) => {
     try {
@@ -122,11 +157,343 @@ app.post("/api/register", async (req, res) => {
     }
 });
 
-// Save a new transaction.
-app.post("/api/transactions", async (req, res) => {
+// Log in an existing BudgetBuddy user.
+app.post("/api/login", async (req, res) => {
+    try {
+        const { username, password } = req.body;
+
+        if (
+            typeof username !== "string" ||
+            typeof password !== "string" ||
+            !username.trim() ||
+            !password
+        ) {
+            return res.status(400).json({
+                error: "Username/email and password are required."
+            });
+        }
+
+        // Allow users to log in with either their username or email.
+        const cleanUsername = username.trim();
+
+        const result = await pool.query(
+            `SELECT user_id, username, email, password_hash
+             FROM users
+             WHERE LOWER(username) = LOWER($1)
+                OR LOWER(email) = LOWER($1)
+             LIMIT 1`,
+            [cleanUsername]
+        );
+
+        if (result.rows.length === 0) {
+            return res.status(401).json({
+                error: "Invalid username/email or password."
+            });
+        }
+
+        const user = result.rows[0];
+
+        const passwordMatches = await bcrypt.compare(
+            password,
+            user.password_hash
+        );
+
+        if (!passwordMatches) {
+            return res.status(401).json({
+                error: "Invalid username/email or password."
+            });
+        }
+
+        // Create a fresh session after successful authentication.
+        req.session.regenerate((sessionError) => {
+            if (sessionError) {
+                console.error("Session creation failed:", sessionError.message);
+
+                return res.status(500).json({
+                    error: "Unable to start a login session."
+                });
+            }
+
+            req.session.userId = user.user_id;
+            req.session.username = user.username;
+
+            req.session.save((saveError) => {
+                if (saveError) {
+                    console.error("Session save failed:", saveError.message);
+
+                    return res.status(500).json({
+                        error: "Unable to save login session."
+                    });
+                }
+
+                return res.status(200).json({
+                    message: "Login successful.",
+                    user: {
+                        user_id: user.user_id,
+                        username: user.username,
+                        email: user.email
+                    }
+                });
+            });
+        });
+    } catch (error) {
+        console.error("Login error:", error.message);
+
+        return res.status(500).json({
+            error: "Unable to log in at this time."
+        });
+    }
+});
+
+// Check whether the current visitor has an active login session.
+app.get("/api/session", (req, res) => {
+    if (!req.session || !req.session.userId) {
+        return res.status(401).json({
+            authenticated: false,
+            error: "You are not logged in."
+        });
+    }
+
+    return res.status(200).json({
+        authenticated: true,
+        user: {
+            user_id: req.session.userId,
+            username: req.session.username
+        }
+    });
+});
+
+// Log out and destroy the current login session.
+app.post("/api/logout", (req, res) => {
+    if (!req.session) {
+        return res.status(200).json({
+            message: "You are already logged out."
+        });
+    }
+
+    req.session.destroy((error) => {
+        if (error) {
+            console.error("Logout error:", error.message);
+
+            return res.status(500).json({
+                error: "Unable to log out."
+            });
+        }
+
+        res.clearCookie("connect.sid", {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === "production",
+            sameSite: "lax"
+        });
+
+        return res.status(200).json({
+            message: "Logout successful."
+        });
+    });
+});
+
+// Retrieve categories belonging to the logged-in user.
+app.get("/api/categories", requireAuth, async (req, res) => {
+    try {
+        const result = await pool.query(
+            `SELECT category_id, category_name
+             FROM categories
+             WHERE user_id = $1
+             ORDER BY category_name`,
+            [req.session.userId]
+        );
+
+        return res.status(200).json({
+            categories: result.rows
+        });
+
+    } catch (error) {
+        console.error("Error loading categories:", error.message);
+
+        return res.status(500).json({
+            error: "Unable to load categories."
+        });
+    }
+});
+
+// Retrieve monthly budgets for the logged-in user.
+app.get("/api/budgets", requireAuth, async (req, res) => {
+    try {
+        const { month, year } = req.query;
+
+        const now = new Date();
+
+        const monthNumber = month === undefined
+            ? now.getMonth() + 1
+            : Number(month);
+
+        const yearNumber = year === undefined
+            ? now.getFullYear()
+            : Number(year);
+
+        if (
+            !Number.isInteger(monthNumber) ||
+            monthNumber < 1 ||
+            monthNumber > 12 ||
+            !Number.isInteger(yearNumber) ||
+            yearNumber < 1 ||
+            yearNumber > 9999
+        ) {
+            return res.status(400).json({
+                error: "Provide a valid month (1-12) and year."
+            });
+        }
+
+        const result = await pool.query(
+            `SELECT
+                b.budget_id,
+                b.category_id,
+                c.category_name,
+                b.budget_amount,
+                b.budget_month,
+                b.budget_year
+             FROM budgets b
+             INNER JOIN categories c
+                ON b.category_id = c.category_id
+             WHERE b.user_id = $1
+               AND b.budget_month = $2
+               AND b.budget_year = $3
+             ORDER BY c.category_name`,
+            [req.session.userId, monthNumber, yearNumber]
+        );
+
+        return res.status(200).json({
+            budgets: result.rows,
+            month: monthNumber,
+            year: yearNumber
+        });
+
+    } catch (error) {
+        console.error("Failed to retrieve budgets:", error.message);
+
+        return res.status(500).json({
+            error: "Unable to retrieve monthly budgets."
+        });
+    }
+});
+
+// Save a new monthly budget or update an existing category budget.
+app.post("/api/budgets", requireAuth, async (req, res) => {
     try {
         const {
-            userId,
+            categoryId,
+            budgetAmount,
+            month,
+            year
+        } = req.body;
+
+        const now = new Date();
+
+        const monthNumber = month === undefined
+            ? now.getMonth() + 1
+            : Number(month);
+
+        const yearNumber = year === undefined
+            ? now.getFullYear()
+            : Number(year);
+
+        // Validate the category ID.
+        if (
+            !Number.isInteger(Number(categoryId)) ||
+            Number(categoryId) <= 0
+        ) {
+            return res.status(400).json({
+                error: "A valid categoryId is required."
+            });
+        }
+
+        // Validate the budget amount.
+        if (
+            typeof budgetAmount !== "number" ||
+            !Number.isFinite(budgetAmount) ||
+            budgetAmount <= 0
+        ) {
+            return res.status(400).json({
+                error: "budgetAmount must be a positive number."
+            });
+        }
+
+        // Validate the selected month and year.
+        if (
+            !Number.isInteger(monthNumber) ||
+            monthNumber < 1 ||
+            monthNumber > 12 ||
+            !Number.isInteger(yearNumber) ||
+            yearNumber < 1 ||
+            yearNumber > 9999
+        ) {
+            return res.status(400).json({
+                error: "Provide a valid month (1-12) and year."
+            });
+        }
+
+        // Confirm that the selected category belongs to this user.
+        const categoryResult = await pool.query(
+            `SELECT category_id
+             FROM categories
+             WHERE category_id = $1
+               AND user_id = $2`,
+            [Number(categoryId), req.session.userId]
+        );
+
+        if (categoryResult.rows.length === 0) {
+            return res.status(400).json({
+                error: "The selected category does not belong to this user."
+            });
+        }
+
+        // Save the budget or update it if one already exists
+        // for this category, month, and year.
+        const result = await pool.query(
+            `INSERT INTO budgets (
+                user_id,
+                category_id,
+                budget_amount,
+                budget_month,
+                budget_year
+            )
+            VALUES ($1, $2, $3, $4, $5)
+            ON CONFLICT (
+                user_id,
+                category_id,
+                budget_month,
+                budget_year
+            )
+            DO UPDATE SET
+                budget_amount = EXCLUDED.budget_amount
+            RETURNING *`,
+            [
+                req.session.userId,
+                Number(categoryId),
+                budgetAmount,
+                monthNumber,
+                yearNumber
+            ]
+        );
+
+        return res.status(200).json({
+            message: "Monthly budget saved successfully.",
+            budget: result.rows[0]
+        });
+
+    } catch (error) {
+        console.error("Failed to save monthly budget:", error.message);
+
+        return res.status(500).json({
+            error: "Unable to save monthly budget."
+        });
+    }
+});
+
+// Save a new transaction.
+app.post("/api/transactions", requireAuth, async (req, res) => {
+    try {
+        const {
             categoryId,
             description,
             amount,
@@ -137,7 +504,6 @@ app.post("/api/transactions", async (req, res) => {
         } = req.body;
 
         if (
-            userId == null ||
             categoryId == null ||
             !description ||
             amount == null ||
@@ -145,18 +511,16 @@ app.post("/api/transactions", async (req, res) => {
             !transactionType
         ) {
             return res.status(400).json({
-                error: "userId, categoryId, description, amount, transactionDate, and transactionType are required."
+                error: "categoryId, description, amount, transactionDate, and transactionType are required."
             });
         }
 
         if (
-            !Number.isInteger(Number(userId)) ||
-            Number(userId) <= 0 ||
             !Number.isInteger(Number(categoryId)) ||
             Number(categoryId) <= 0
         ) {
             return res.status(400).json({
-                error: "userId and categoryId must be positive integers."
+                error: "categoryId must be a positive integer."
             });
         }
 
@@ -177,7 +541,7 @@ app.post("/api/transactions", async (req, res) => {
         }
 
         const transaction = await saveTransaction({
-            userId: Number(userId),
+            userId: req.session.userId,
             categoryId: Number(categoryId),
             description: description.trim(),
             amount,
@@ -186,6 +550,13 @@ app.post("/api/transactions", async (req, res) => {
             source,
             note
         });
+
+        // Reject the transaction if its category belongs to another user.
+        if (!transaction) {
+            return res.status(400).json({
+                error: "The selected category does not belong to this user."
+            });
+        }
 
         return res.status(201).json({
             message: "Transaction saved successfully.",
@@ -201,12 +572,11 @@ app.post("/api/transactions", async (req, res) => {
 });
 
 // Update an existing transaction.
-app.put("/api/transactions/:transactionId", async (req, res) => {
+app.put("/api/transactions/:transactionId", requireAuth, async (req, res) => {
     try {
         const transactionId = Number(req.params.transactionId);
 
         const {
-            userId,
             categoryId,
             description,
             amount,
@@ -219,7 +589,6 @@ app.put("/api/transactions/:transactionId", async (req, res) => {
         if (
             !Number.isInteger(transactionId) ||
             transactionId <= 0 ||
-            userId == null ||
             categoryId == null ||
             !description ||
             amount == null ||
@@ -227,18 +596,16 @@ app.put("/api/transactions/:transactionId", async (req, res) => {
             !transactionType
         ) {
             return res.status(400).json({
-                error: "Valid transactionId, userId, categoryId, description, amount, transactionDate, and transactionType are required."
+                error: "Valid transactionId, categoryId, description, amount, transactionDate, and transactionType are required."
             });
         }
 
         if (
-            !Number.isInteger(Number(userId)) ||
-            Number(userId) <= 0 ||
             !Number.isInteger(Number(categoryId)) ||
             Number(categoryId) <= 0
         ) {
             return res.status(400).json({
-                error: "userId and categoryId must be positive integers."
+                error: "categoryId must be a positive integer."
             });
         }
 
@@ -260,7 +627,7 @@ app.put("/api/transactions/:transactionId", async (req, res) => {
 
         const transaction = await updateTransaction({
             transactionId,
-            userId: Number(userId),
+            userId: req.session.userId,
             categoryId: Number(categoryId),
             description: description.trim(),
             amount,
@@ -270,9 +637,11 @@ app.put("/api/transactions/:transactionId", async (req, res) => {
             note
         });
 
+        // Reject the update if the transaction or category does not
+        // belong to the logged-in user.
         if (!transaction) {
             return res.status(404).json({
-                error: "Transaction not found for this user."
+                error: "Transaction not found for this user, or the selected category does not belong to this user."
             });
         }
 
@@ -290,19 +659,10 @@ app.put("/api/transactions/:transactionId", async (req, res) => {
 });
 
 // Retrieve transactions for a user, optionally filtered by month and year.
-app.get("/api/transactions", async (req, res) => {
+app.get("/api/transactions", requireAuth, async (req, res) => {
     try {
-        const { userId, month, year } = req.query;
-
-        if (
-            !userId ||
-            !Number.isInteger(Number(userId)) ||
-            Number(userId) <= 0
-        ) {
-            return res.status(400).json({
-                error: "A valid positive userId is required."
-            });
-        }
+        const { month, year } = req.query;
+        const userId = req.session.userId;
 
         const hasMonth = month !== undefined;
         const hasYear = year !== undefined;
@@ -333,17 +693,44 @@ app.get("/api/transactions", async (req, res) => {
             }
 
             transactions = await getMonthlyTransactions({
-                userId: Number(userId),
+                userId,
                 balanceMonth: monthNumber,
                 balanceYear: yearNumber
             });
         } else {
-            transactions = await getTransactionsByUser(Number(userId));
+            transactions = await getTransactionsByUser(userId);
         }
 
+        // Retrieve this user's category names.
+        const categoryResult = await pool.query(
+            `SELECT category_id, category_name
+             FROM categories
+             WHERE user_id = $1`,
+            [userId]
+        );
+
+        // Create a lookup between category IDs and category names.
+        const categoryNames = new Map(
+            categoryResult.rows.map(category => [
+                Number(category.category_id),
+                category.category_name
+            ])
+        );
+
+        // Add category_name to each transaction.
+        const transactionsWithCategories = transactions.map(
+            transaction => ({
+                ...transaction,
+                category_name:
+                    categoryNames.get(Number(transaction.category_id)) ||
+                    "Uncategorized"
+            })
+        );
+
         return res.status(200).json({
-            transactions
+            transactions: transactionsWithCategories
         });
+
     } catch (error) {
         console.error("Failed to retrieve transactions:", error.message);
 
@@ -354,19 +741,10 @@ app.get("/api/transactions", async (req, res) => {
 });
 
 // Retrieve calculated monthly values for the dashboard.
-app.get("/api/dashboard-summary", async (req, res) => {
+app.get("/api/dashboard-summary", requireAuth, async (req, res) => {
     try {
-        const { userId, month, year } = req.query;
-
-        if (
-            !userId ||
-            !Number.isInteger(Number(userId)) ||
-            Number(userId) <= 0
-        ) {
-            return res.status(400).json({
-                error: "A valid positive userId is required."
-            });
-        }
+        const { month, year } = req.query;
+        const userId = req.session.userId;
 
         const now = new Date();
 
@@ -391,7 +769,7 @@ app.get("/api/dashboard-summary", async (req, res) => {
             });
         }
 
-        const numericUserId = Number(userId);
+        const numericUserId = userId;
 
         // Add together this user's category budgets for the month.
         const budgetResult = await pool.query(
@@ -439,7 +817,7 @@ app.get("/api/dashboard-summary", async (req, res) => {
             ? Number((monthlyBudget - totalSpent).toFixed(2))
             : null;
 
-        // Calculate the percentage of the budget that has been used.
+        // Calculate the percentage of the budget used.
         const budgetUsedPercentage = monthlyBudget > 0
             ? Number(((totalSpent / monthlyBudget) * 100).toFixed(2))
             : null;
@@ -506,10 +884,9 @@ app.get("/api/dashboard-summary", async (req, res) => {
 });
 
 // Save a new savings goal.
-app.post("/api/goals", async (req, res) => {
+app.post("/api/goals", requireAuth, async (req, res) => {
     try {
         const {
-            userId,
             goalName,
             targetAmount,
             goalCategory,
@@ -517,21 +894,11 @@ app.post("/api/goals", async (req, res) => {
         } = req.body;
 
         if (
-            userId == null ||
             !goalName ||
             targetAmount == null
         ) {
             return res.status(400).json({
-                error: "userId, goalName, and targetAmount are required."
-            });
-        }
-
-        if (
-            !Number.isInteger(Number(userId)) ||
-            Number(userId) <= 0
-        ) {
-            return res.status(400).json({
-                error: "userId must be a positive integer."
+                error: "goalName and targetAmount are required."
             });
         }
 
@@ -546,7 +913,7 @@ app.post("/api/goals", async (req, res) => {
         }
 
         const goal = await saveGoal({
-            userId: Number(userId),
+            userId: req.session.userId,
             goalName: goalName.trim(),
             targetAmount,
             goalCategory,
@@ -554,7 +921,7 @@ app.post("/api/goals", async (req, res) => {
         });
 
         return res.status(201).json({
-            message: "Savings goal saved successfully.",
+            message: "Goal saved successfully.",
             goal
         });
     } catch (error) {
@@ -567,21 +934,10 @@ app.post("/api/goals", async (req, res) => {
 });
 
 // Retrieve savings goals for a user.
-app.get("/api/goals", async (req, res) => {
+app.get("/api/goals", requireAuth, async (req, res) => {
     try {
-        const { userId } = req.query;
-
-        if (
-            !userId ||
-            !Number.isInteger(Number(userId)) ||
-            Number(userId) <= 0
-        ) {
-            return res.status(400).json({
-                error: "A valid positive userId is required."
-            });
-        }
-
-        const goals = await getGoalsByUser(Number(userId));
+        const userId = req.session.userId;
+        const goals = await getGoalsByUser(userId);
 
         return res.status(200).json({
             goals
@@ -594,6 +950,7 @@ app.get("/api/goals", async (req, res) => {
         });
     }
 });
+
 // Handle invalid JSON sent by a client.
 app.use((error, req, res, next) => {
     if (
