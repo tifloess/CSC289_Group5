@@ -269,6 +269,79 @@ app.get("/api/transactions", async (req, res) => {
     }
 });
 
+// Set (or replace) the overall monthly budget for a user.
+app.post("/api/budgets", async (req, res) => {
+    try {
+        const { userId, monthlyBudget, month, year } = req.body;
+
+        if (
+            !Number.isInteger(Number(userId)) ||
+            Number(userId) <= 0
+        ) {
+            return res.status(400).json({
+                error: "userId must be a positive integer."
+            });
+        }
+
+        if (
+            typeof monthlyBudget !== "number" ||
+            !Number.isFinite(monthlyBudget) ||
+            monthlyBudget < 0
+        ) {
+            return res.status(400).json({
+                error: "monthlyBudget must be a number of 0 or more."
+            });
+        }
+
+        // Default to the current month, matching /api/dashboard-summary.
+        const now = new Date();
+        const monthNumber = month === undefined ? now.getMonth() + 1 : Number(month);
+        const yearNumber = year === undefined ? now.getFullYear() : Number(year);
+
+        if (
+            !Number.isInteger(monthNumber) || monthNumber < 1 || monthNumber > 12 ||
+            !Number.isInteger(yearNumber) || yearNumber < 1 || yearNumber > 9999
+        ) {
+            return res.status(400).json({
+                error: "Provide a valid month (1-12) and year."
+            });
+        }
+
+        const numericUserId = Number(userId);
+
+        // Update the overall budget row if it exists.
+        const updateResult = await pool.query(
+            `UPDATE budgets
+             SET budget_amount = $1
+             WHERE user_id = $2
+               AND budget_month = $3
+               AND budget_year = $4
+               AND category_id IS NULL`,
+            [monthlyBudget, numericUserId, monthNumber, yearNumber]
+        );
+
+        // Otherwise create it.
+        if (updateResult.rowCount === 0) {
+            await pool.query(
+                `INSERT INTO budgets
+                    (user_id, category_id, budget_amount, budget_month, budget_year)
+                 VALUES ($1, NULL, $2, $3, $4)`,
+                [numericUserId, monthlyBudget, monthNumber, yearNumber]
+            );
+        }
+
+        return res.status(201).json({
+            message: "Monthly budget saved successfully."
+        });
+    } catch (error) {
+        console.error("Failed to save budget:", error.message);
+
+        return res.status(500).json({
+            error: "Unable to save budget."
+        });
+    }
+});
+
 // Retrieve calculated monthly values for the dashboard.
 app.get("/api/dashboard-summary", async (req, res) => {
     try {

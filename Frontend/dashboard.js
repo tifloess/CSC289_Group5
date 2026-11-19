@@ -1,5 +1,7 @@
 
 const addButton = document.getElementById("add");
+const setBudgetButton = document.getElementById("set");
+let currentMonthlyBudget = 0;
 const transactionTableBody = document.getElementById(
     "transaction-table-body"
 );
@@ -42,6 +44,46 @@ if (addButton) {
     });
 }
 
+// Open the set budget prompt.
+// Open the set budget prompt.
+if (setBudgetButton) {
+    setBudgetButton.addEventListener("click", async () => {
+        const userInput = prompt(
+            "Enter your monthly budget:",
+            currentMonthlyBudget.toFixed(2)
+        );
+
+        // User clicked Cancel.
+        if (userInput === null) {
+            return;
+        }
+
+        const amount = Number(userInput.trim());
+
+        if (userInput.trim() === "" || !Number.isFinite(amount) || amount < 0) {
+            alert("Please enter a valid amount.");
+            return;
+        }
+
+        try {
+            const response = await fetch("/api/budgets", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ userId, monthlyBudget: amount })
+            });
+
+            if (!response.ok) {
+                throw new Error("Failed to save budget.");
+            }
+
+            await loadDashboardSummary(); // refresh the cards and progress bar
+        } catch (error) {
+            console.error("Error saving budget:", error);
+            alert("Could not save your budget. Please try again.");
+        }
+    });
+}
+
 // Retrieve and display dashboard summary calculations.
 async function loadDashboardSummary() {
     try {
@@ -50,10 +92,13 @@ async function loadDashboardSummary() {
         );
 
         if (!response.ok) {
-            throw new Error("Could not retrieve dashboard summary.");
-        }
+            const errorBody = await response.text();
+            throw new Error(`Server returned ${response.status}: ${errorBody}`);
+        }   
 
         const summary = await response.json();
+
+        currentMonthlyBudget = summary.monthlyBudget;
 
         // Update the existing dashboard summary cards.
         if (monthlyBudgetElement) {
