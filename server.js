@@ -1,3 +1,4 @@
+
 const express = require("express");
 
 const {
@@ -107,12 +108,12 @@ app.post("/api/transactions", async (req, res) => {
             transaction
         });
     } catch (error) {
-        console.error("Failed to save transaction:", error);
+    console.error("Failed to save transaction:", error);
 
-        return res.status(500).json({
-            error: error.message
-        });
-    }
+    return res.status(500).json({
+        error: error.message
+    });
+}
 });
 
 // Update an existing transaction.
@@ -356,9 +357,7 @@ app.get("/api/dashboard-summary", async (req, res) => {
             ? Number(startingBalanceRecord.starting_balance)
             : 0;
 
-        // Calculate the remaining monthly budget.
-        const monthlyBudget = Number(budgetResult.rows[0].monthly_budget);
-        const remaining = monthlyBudget - totalSpent;
+        const remaining = startingBalance + monthlyIncome - totalSpent;
 
         // Calculate average daily spending for the selected month.
         const daysInMonth = new Date(
@@ -382,7 +381,9 @@ app.get("/api/dashboard-summary", async (req, res) => {
             userId: numericUserId,
             month: monthNumber,
             year: yearNumber,
-            monthlyBudget: Number(monthlyBudget.toFixed(2)),
+            monthlyBudget: Number(
+                Number(budgetResult.rows[0].monthly_budget).toFixed(2)
+            ),
             monthlyIncome: Number(monthlyIncome.toFixed(2)),
             totalSpent: Number(totalSpent.toFixed(2)),
             startingBalance: Number(startingBalance.toFixed(2)),
@@ -617,6 +618,102 @@ app.post("/api/budgets", async (req, res) => {
         });
     }
 });
+
+
+
+ // Save a new savings goal.
+app.post("/api/goals", async (req, res) => {
+    try {
+        const { userId, goalName, targetAmount, targetDate } = req.body;
+
+        if (
+            !Number.isInteger(Number(userId)) ||
+            Number(userId) <= 0 ||
+            typeof goalName !== "string" ||
+            !goalName.trim() ||
+            goalName.trim().length > 100 ||
+            !Number.isFinite(Number(targetAmount)) ||
+            Number(targetAmount) <= 0
+        ) {
+            return res.status(400).json({
+                error: "Provide a valid user, goal name, and target amount."
+            });
+        }
+
+        const result = await pool.query(
+            `INSERT INTO goals (
+                user_id,
+                goal_name,
+                target_amount,
+                target_date
+            )
+            VALUES ($1, $2, $3, $4)
+            RETURNING *`,
+            [
+                Number(userId),
+                goalName.trim(),
+                Number(targetAmount),
+                targetDate || null
+            ]
+        );
+
+        return res.status(201).json({
+            message: "Savings goal saved successfully.",
+            goal: result.rows[0]
+        });
+
+    } catch (error) {
+        console.error("Failed to save savings goal:", error);
+
+        return res.status(500).json({
+            error: "Unable to save savings goal."
+        });
+    }
+});
+
+// Retrieve savings goals for a user.
+app.get("/api/goals", async (req, res) => {
+    try {
+        const { userId } = req.query;
+
+        if (
+            !userId ||
+            !Number.isInteger(Number(userId)) ||
+            Number(userId) <= 0
+        ) {
+            return res.status(400).json({
+                error: "A valid positive userId is required."
+            });
+        }
+
+        const result = await pool.query(
+            `SELECT
+                goal_id,
+                user_id,
+                goal_name,
+                target_amount,
+                current_amount,
+                target_date,
+                created_at
+             FROM goals
+             WHERE user_id = $1
+             ORDER BY created_at DESC`,
+            [Number(userId)]
+        );
+
+        return res.status(200).json({
+            goals: result.rows
+        });
+
+    } catch (error) {
+        console.error("Failed to retrieve savings goals:", error);
+
+        return res.status(500).json({
+            error: "Unable to retrieve savings goals."
+        });
+    }
+});
+
 
 // Retrieve spending warnings for a user's monthly category budgets.
 app.get("/api/spending-warnings", async (req, res) => {

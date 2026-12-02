@@ -65,6 +65,44 @@
 
             </div>
 
+            <!-- Spending vs. Budget -->
+            <div id="spending-budget">
+                <h3>Spending vs. Budget</h3>
+
+                <div class="budget-details">
+                    <div>
+                        <p>Amount Spent</p>
+                        <h2 id="budget-spent">Loading...</h2>
+                    </div>
+
+                    <div>
+                        <p>Budget Remaining</p>
+                        <h2 id="budget-remaining">Loading...</h2>
+                    </div>
+
+                    <div>
+                        <p>Budget Used</p>
+                        <h2 id="budget-used-percentage">Loading...</h2>
+                    </div>
+                </div>
+
+                <div class="progress-container">
+                    <div
+                        id="budget-progress"
+                        class="progress-bar"
+                        role="progressbar"
+                        aria-label="Monthly budget used"
+                        aria-valuemin="0"
+                        aria-valuemax="100"
+                        aria-valuenow="0">
+                    </div>
+                </div>
+
+                <p id="budget-alert" aria-live="polite">
+                    Loading budget information...
+                </p>
+            </div>
+
             <!-- Monthly Overview, Category Chart and Goals -->
             <div id="box2">
 
@@ -216,16 +254,7 @@
     /* Main view column container */
     #section2 {
         flex: 1;
-        padding: 30px;
-        color: green;
-        display: flex;
-        flex-direction: column;
-        gap: 30px;
-    }
-
-    #section2 h2,
-    #section2 h3 {
-        margin: 0;
+        padding: 20px;
     }
 
     /* Core header panel title and button */
@@ -238,12 +267,25 @@
     /* Dashboard boxes */
     #box1 {
         display: flex;
+        flex-wrap: wrap;
         gap: 20px;
         margin-top: 30px;
     }
 
+    .dashboard-box {
+        border: 1px solid green;
+        border-radius: 10px;
+        background-color: white;
+        flex: 1;
+        height: 120px;
+        padding: 20px;
+        margin-top: 30px;
+    }
+
+    /* Monthly overview, category, and goals */
     #box2 {
         display: flex;
+        flex-wrap: wrap;
         gap: 20px;
         margin-top: 30px;
         align-items: stretch;
@@ -265,7 +307,7 @@
         flex: 1;
         height: 120px;
         padding: 20px;
-        background-color: white;
+        margin-top: 30px;
     }
 
     /* Monthly Overview, Category and Goals */
@@ -274,35 +316,14 @@
     .goals {
         border: 1px solid green;
         border-radius: 10px;
+        background-color: white;
         flex: 1;
         min-width: 250px;
         min-height: 300px;
         height: auto;
         padding: 20px;
-        background-color: white;
-    }
-
-    /* Monthly Overview */
-    .monthly h4 {
         margin-top: 20px;
-        margin-bottom: 10px;
-    }
-
-    #monthly-overview p {
-        margin: 10px 0;
-        font-size: 16px;
-    }
-
-    /* Chart styling */
-    .chart-container {
-        position: relative;
-        width: 100%;
-        height: 200px;
-        margin-top: 15px;
-    }
-
-    #category-breakdown {
-        height: 230px;
+        margin-bottom: 30px;
     }
 
     /* Savings Goals */
@@ -328,6 +349,9 @@
         grid-column: 1 / -1;
         grid-row: 2;
         width: 100%;
+        height: 300px;
+        padding: 20px;
+        margin-top: 30px;
     }
 
     .goal-btn {
@@ -362,6 +386,44 @@
         flex-direction: column;
         gap: 12px;
     }
+
+    #spending-budget {
+        background-color: white;
+        border: 1px solid green;
+        border-radius: 10px;
+        padding: 20px;
+        margin-top: 30px;
+    }
+
+    .budget-details {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 20px;
+    }
+
+    .progress-container {
+        width: 100%;
+        height: 18px;
+        background-color: #e5e5e5;
+        border-radius: 10px;
+        overflow: hidden;
+        margin-top: 15px;
+    }
+
+    .progress-bar {
+        width: 0%;
+        height: 100%;
+        background-color: green;
+        border-radius: 10px;
+        transition: width 0.4s ease;
+    }
+
+    #budget-alert {
+        margin-bottom: 0;
+        font-weight: bold;
+    }
+
 
     /* Recent Transactions */
     #box3 {

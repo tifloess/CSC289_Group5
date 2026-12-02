@@ -1,3 +1,4 @@
+
 const addButton = document.getElementById("add");
 const transactionTableBody = document.getElementById(
     "transaction-table-body"
@@ -10,6 +11,17 @@ const remainingElement = document.getElementById("remaining");
 const averageDailySpendElement = document.getElementById(
     "average-daily-spend"
 );
+
+// Spending vs. Budget elements.
+const budgetSpentElement = document.getElementById("budget-spent");
+const budgetRemainingElement = document.getElementById(
+    "budget-remaining"
+);
+const budgetUsedPercentageElement = document.getElementById(
+    "budget-used-percentage"
+);
+const budgetProgressElement = document.getElementById("budget-progress");
+const budgetAlertElement = document.getElementById("budget-alert");
 
 // Temporary user ID for integration testing.
 // This will need to come from the authenticated user later.
@@ -43,25 +55,117 @@ async function loadDashboardSummary() {
 
         const summary = await response.json();
 
+        const monthlyBudget = Number(summary.monthlyBudget) || 0;
+        const totalSpent = Number(summary.totalSpent) || 0;
+
+        // Calculate the remaining monthly budget.
+        const budgetRemaining = monthlyBudget - totalSpent;
+
+        const budgetUsedPercentage = monthlyBudget > 0
+            ? (totalSpent / monthlyBudget) * 100
+            : 0;
+
+        const isOverBudget = budgetRemaining < 0;
+
+        // Update the existing dashboard summary cards.
         if (monthlyBudgetElement) {
             monthlyBudgetElement.textContent =
-                formatCurrency(summary.monthlyBudget);
+                formatCurrency(monthlyBudget);
         }
 
         if (totalSpendElement) {
             totalSpendElement.textContent =
-                formatCurrency(summary.totalSpent);
+                formatCurrency(totalSpent);
         }
 
+        // Remaining now uses the monthly budget calculation.
         if (remainingElement) {
             remainingElement.textContent =
-                formatCurrency(summary.remaining);
+                formatCurrency(budgetRemaining);
         }
 
         if (averageDailySpendElement) {
             averageDailySpendElement.textContent =
-                formatCurrency(summary.averageDailySpend);
+                formatCurrency(Number(summary.averageDailySpend) || 0);
         }
+
+        // Update the Spending vs. Budget section.
+        if (budgetSpentElement) {
+            budgetSpentElement.textContent =
+                formatCurrency(totalSpent);
+        }
+
+        if (monthlyBudget > 0) {
+
+            // Display the remaining monthly budget.
+            if (budgetRemainingElement) {
+                budgetRemainingElement.textContent =
+                    formatCurrency(budgetRemaining);
+            }
+
+            // Display the percentage of the budget used.
+            if (budgetUsedPercentageElement) {
+                budgetUsedPercentageElement.textContent =
+                    `${budgetUsedPercentage.toFixed(0)}%`;
+            }
+
+            // Update the progress bar.
+            if (budgetProgressElement) {
+                const progress = Math.min(
+                    Math.max(budgetUsedPercentage, 0),
+                    100
+                );
+
+                budgetProgressElement.style.width = `${progress}%`;
+
+                budgetProgressElement.setAttribute(
+                    "aria-valuenow",
+                    progress
+                );
+
+                // Change the progress bar appearance if over budget.
+                if (isOverBudget) {
+                    budgetProgressElement.style.backgroundColor = "red";
+                } else {
+                    budgetProgressElement.style.backgroundColor = "green";
+                }
+            }
+
+            // Display an appropriate budget message.
+            if (budgetAlertElement) {
+                if (isOverBudget) {
+                    budgetAlertElement.textContent =
+                        `Warning: You are ${formatCurrency(
+                            Math.abs(budgetRemaining)
+                        )} over your monthly budget.`;
+                } else {
+                    budgetAlertElement.textContent =
+                        "You are within your monthly budget.";
+                }
+            }
+
+        } else {
+            // Handle users who have not created a monthly budget.
+            if (budgetRemainingElement) {
+                budgetRemainingElement.textContent = "No budget set";
+            }
+
+            if (budgetUsedPercentageElement) {
+                budgetUsedPercentageElement.textContent = "N/A";
+            }
+
+            if (budgetProgressElement) {
+                budgetProgressElement.style.width = "0%";
+                budgetProgressElement.setAttribute("aria-valuenow", "0");
+                budgetProgressElement.style.backgroundColor = "green";
+            }
+
+            if (budgetAlertElement) {
+                budgetAlertElement.textContent =
+                    "Set a monthly budget to track your spending.";
+            }
+        }
+
     } catch (error) {
         console.error("Error loading dashboard summary:", error);
 
@@ -69,7 +173,11 @@ async function loadDashboardSummary() {
             monthlyBudgetElement,
             totalSpendElement,
             remainingElement,
-            averageDailySpendElement
+            averageDailySpendElement,
+            budgetSpentElement,
+            budgetRemainingElement,
+            budgetUsedPercentageElement,
+            budgetAlertElement
         ];
 
         summaryElements.forEach((element) => {
@@ -205,11 +313,11 @@ async function loadRecentTransactions() {
 
         const result = await response.json();
 
-        // Display the most recent 10 transactions.
-        const transactions = result.transactions.slice(0, 10);
-
         // Store transactions retrieved from the database.
         savedTransactions = result.transactions || [];
+
+        // Display the most recent 10 transactions.
+        const transactions = savedTransactions.slice(0, 10);
 
         if (transactions.length === 0) {
             const row = transactionTableBody.insertRow();
@@ -265,8 +373,7 @@ async function loadRecentTransactions() {
 loadDashboardSummary();
 loadSpendingWarnings();
 
-// Load Dashboard charts
-
+// Load Dashboard charts.
 const currentDate = new Date();
 const currentMonth = currentDate.getMonth();
 const currentYear = currentDate.getFullYear();
@@ -276,7 +383,6 @@ let savedTransactions = [];
 
 // Calculate monthly income and expenses.
 function loadMonthlyOverview() {
-
     const monthlyTransactions = savedTransactions.filter(transaction => {
         const date = new Date(transaction.transaction_date);
 
@@ -298,18 +404,30 @@ function loadMonthlyOverview() {
 
     const net = income - expenses;
 
-    document.getElementById("monthly-income").textContent =
-        formatCurrency(income);
+    const incomeElement = document.getElementById("monthly-income");
+    const expensesElement = document.getElementById("monthly-expenses");
+    const netElement = document.getElementById("monthly-net");
 
-    document.getElementById("monthly-expenses").textContent =
-        formatCurrency(expenses);
+    if (incomeElement) {
+        incomeElement.textContent = formatCurrency(income);
+    }
 
-    document.getElementById("monthly-net").textContent =
-        formatCurrency(net);
+    if (expensesElement) {
+        expensesElement.textContent = formatCurrency(expenses);
+    }
+
+    if (netElement) {
+        netElement.textContent = formatCurrency(net);
+    }
 }
 
 // Create pie chart showing expenses by category.
 function loadCategoryChart() {
+    const chartElement = document.getElementById("category-chart");
+
+    if (!chartElement) {
+        return;
+    }
 
     const expenses = savedTransactions.filter(
         transaction => transaction.transaction_type === "Expense"
@@ -328,7 +446,7 @@ function loadCategoryChart() {
         categories[category] += Number(transaction.amount);
     });
 
-    new Chart(document.getElementById("category-chart"), {
+    new Chart(chartElement, {
         type: "pie",
 
         data: {
@@ -355,12 +473,16 @@ function loadCategoryChart() {
 
 // Create line chart showing spending over six months.
 function loadMonthlySpendingChart() {
+    const chartElement = document.getElementById("monthly-spending-chart");
+
+    if (!chartElement) {
+        return;
+    }
 
     const months = [];
     const spending = [];
 
     for (let i = 5; i >= 0; i--) {
-
         const date = new Date(currentYear, currentMonth - i, 1);
 
         months.push(date.toLocaleDateString("en-US", {
@@ -388,7 +510,7 @@ function loadMonthlySpendingChart() {
         spending.push(monthlyTotal);
     }
 
-    new Chart(document.getElementById("monthly-spending-chart"), {
+    new Chart(chartElement, {
         type: "line",
 
         data: {
@@ -417,5 +539,5 @@ function loadMonthlySpendingChart() {
     });
 }
 
-// Load the dashboard charts.
+// Load the dashboard charts and recent transactions.
 loadRecentTransactions();
