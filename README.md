@@ -46,7 +46,8 @@ Open pgAdmin 4 and connect to your PostgreSQL server.
 
    `BudgetBuddy`
 
-4. Save the database.
+4. Set the owner to your PostgreSQL user, if necessary.
+5. Save the database.
 
 ### 4. Create the Database Tables
 
@@ -57,8 +58,7 @@ In pgAdmin 4:
 1. Select the `BudgetBuddy` database.
 2. Open **Tools → Query Tool**.
 3. Open the project's `database/schema.sql` file.
-4. Copy its contents into the Query Tool.
-5. Execute the script.
+4. Execute the SQL script.
 
 The schema creates the following six tables:
 
@@ -68,6 +68,8 @@ The schema creates the following six tables:
 - `budgets` – Stores monthly category budgets.
 - `monthly_starting_balances` – Stores each user's starting balance for a given month.
 - `goals` – Stores user savings goals.
+
+**Important:** Run the schema against a newly created, empty database. The application creates a user's default transaction categories during registration.
 
 ### 5. Configure Environment Variables
 
@@ -81,13 +83,25 @@ DB_PASSWORD=your_postgresql_password
 DB_HOST=localhost
 DB_NAME=BudgetBuddy
 DB_PORT=5432
+SESSION_SECRET=replace_with_a_long_random_secret
 ```
 
-Replace `your_postgresql_password` with the password for your PostgreSQL database user.
+Replace the example PostgreSQL password with the password for your PostgreSQL database user.
 
-**Important:** The `DB_USER` value should match your PostgreSQL username. The password should be the password for that PostgreSQL account, not your pgAdmin application password.
+Replace the session secret with a long, randomly generated secret.
 
-Do not commit the `.env` file to GitHub. It contains private database credentials and is excluded through `.gitignore`.
+You can generate a random session secret using Node.js:
+
+```cmd
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
+
+**Important:**
+
+- The `DB_USER` value should match your PostgreSQL username.
+- The password should be the password for that PostgreSQL account, not your pgAdmin application password.
+- The `SESSION_SECRET` is used to protect application login sessions.
+- Do not commit the `.env` file to GitHub. It contains private credentials and is excluded through `.gitignore`.
 
 ### 6. Start the Application
 
@@ -101,13 +115,32 @@ This starts the BudgetBuddy Express server.
 
 ### 7. Verify the Application
 
-Open the following address in your browser:
+Open the following address in your browser to check the API and database connection:
 
 [http://localhost:3000/api/health](http://localhost:3000/api/health)
 
 A successful connection should return a response indicating that the API and database are connected.
 
-Next, open the dashboard:
+Next, open the application:
+
+[http://localhost:3000](http://localhost:3000)
+
+Register a new account or log in with an existing account.
+
+New accounts automatically receive 10 default transaction categories:
+
+- Food & Groceries
+- Housing
+- Transportation
+- Utilities
+- Entertainment
+- Healthcare
+- Shopping
+- Personal Care
+- Income
+- Other
+
+After logging in, you can access the dashboard:
 
 [http://localhost:3000/dashboard.html](http://localhost:3000/dashboard.html)
 
@@ -119,8 +152,10 @@ To execute the project's automated tests, run:
 npm test
 ```
 
-Some database-dependent integration tests are skipped automatically in GitHub Actions and require a local PostgreSQL database to run.
+The project uses Jest for automated testing.
+
+Database-dependent tests in `goalService.test.js` and `transactionService.test.js` are automatically skipped when running in GitHub Actions. When running tests locally, these tests require a PostgreSQL database connection.
 
 ## Application Workflow
 
-<img width="1012" height="705" alt="BudgetBuddy Application Workflow" src="https://github.com/user-attachments/assets/4459fb43-7c88-406e-ae3d-311f6d264b44" />
+![BudgetBuddy Application Workflow](https://github.com/user-attachments/assets/4459fb43-7c88-406e-ae3d-311f6d264b44)
