@@ -142,6 +142,20 @@ async function updateTransaction({
     return result.rows[0] || null;
 }
 
+// Delete an existing transaction belonging to a specific user.
+async function deleteTransaction({ transactionId, userId }) {
+    const query = `
+        DELETE FROM transactions
+        WHERE transaction_id = $1
+          AND user_id = $2
+        RETURNING transaction_id;
+    `;
+
+    const result = await pool.query(query, [transactionId, userId]);
+
+    return result.rows[0] || null;
+}
+
 // Set or update a user's starting balance for a month.
 async function setMonthlyStartingBalance({
     userId,
@@ -202,6 +216,7 @@ async function getMonthlyStartingBalance({
 module.exports = {
     saveTransaction,
     updateTransaction,
+    deleteTransaction,
     getTransactionsByUser,
     getMonthlyTransactions,
     setMonthlyStartingBalance,

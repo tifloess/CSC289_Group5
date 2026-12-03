@@ -130,7 +130,55 @@ cancelButton.addEventListener("click", () => {
     window.location.href = "dashboard.html";
 });
 
-// Load saved transactions and display an Edit button for each.
+// Delete a transaction after user confirmation.
+async function deleteTransaction(transactionId) {
+    const confirmed = window.confirm(
+        "Are you sure you want to delete this transaction? This action cannot be undone."
+    );
+
+    if (!confirmed) {
+        return;
+    }
+
+    message.textContent = "Deleting transaction...";
+
+    try {
+        const response = await fetch(
+            `/api/transactions/${transactionId}`,
+            {
+                method: "DELETE",
+                credentials: "same-origin"
+            }
+        );
+
+        if (!handleAuthentication(response)) {
+            return;
+        }
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(
+                result.error || "Unable to delete transaction."
+            );
+        }
+
+        // If the deleted transaction was being edited, reset the form.
+        if (Number(editingTransactionId) === Number(transactionId)) {
+            resetTransactionForm();
+        }
+
+        message.textContent =
+            result.message || "Transaction deleted successfully.";
+
+        await loadTransactions();
+
+    } catch (error) {
+        message.textContent = "Error: " + error.message;
+    }
+}
+
+// Load saved transactions and display Edit and Delete buttons.
 async function loadTransactions() {
     transactionsList.textContent = "Loading transactions...";
 
@@ -179,6 +227,7 @@ async function loadTransactions() {
                 `${transaction.transaction_type} | $${amount} | ` +
                 `${categoryName}`;
 
+            // Edit button.
             const editButton = document.createElement("button");
             editButton.type = "button";
             editButton.textContent = "Edit";
@@ -188,7 +237,19 @@ async function loadTransactions() {
                 editTransaction(transaction);
             });
 
-            item.append(details, editButton);
+            // Delete button.
+            const deleteButton = document.createElement("button");
+            deleteButton.type = "button";
+            deleteButton.textContent = "Delete";
+            deleteButton.style.width = "auto";
+            deleteButton.style.marginLeft = "8px";
+
+            deleteButton.addEventListener("click", () => {
+                deleteTransaction(transaction.transaction_id);
+            });
+
+            // Display both buttons beside the transaction.
+            item.append(details, editButton, deleteButton);
             transactionsList.appendChild(item);
         });
 

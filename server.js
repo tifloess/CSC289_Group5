@@ -9,6 +9,7 @@ const PostgreSqlStore = require("connect-pg-simple")(session);
 const {
     saveTransaction,
     updateTransaction,
+    deleteTransaction,
     getTransactionsByUser,
     getMonthlyTransactions,
     getMonthlyStartingBalance
@@ -79,6 +80,22 @@ app.get("/api/health", async (req, res) => {
 
 // Register a new BudgetBuddy user.
 app.post("/api/register", async (req, res) => {
+    let client;
+
+    // Default categories assigned to every new user.
+    const defaultCategories = [
+        "Food & Groceries",
+        "Housing",
+        "Transportation",
+        "Utilities",
+        "Entertainment",
+        "Healthcare",
+        "Shopping",
+        "Personal Care",
+        "Income",
+        "Other"
+    ];
+
     try {
         const { username, email, password } = req.body;
 
@@ -116,20 +133,51 @@ app.post("/api/register", async (req, res) => {
         // Hash the password before storing it.
         const passwordHash = await bcrypt.hash(password, 12);
 
-        // Save the new user in PostgreSQL.
-        const result = await pool.query(
+        // Get a database connection for this registration.
+        client = await pool.connect();
+
+        // Begin a database transaction.
+        await client.query("BEGIN");
+
+        // Create the new user.
+        const result = await client.query(
             `INSERT INTO users (username, email, password_hash)
              VALUES ($1, $2, $3)
              RETURNING user_id, username, email`,
             [cleanUsername, cleanEmail, passwordHash]
         );
 
+        const newUser = result.rows[0];
+
+        // Create the 10 default categories for this user.
+        await client.query(
+            `INSERT INTO categories (user_id, category_name)
+             SELECT $1, defaults.category_name
+             FROM unnest($2::text[]) AS defaults(category_name)`,
+            [newUser.user_id, defaultCategories]
+        );
+
+        // Save both the user and categories together.
+        await client.query("COMMIT");
+
         return res.status(201).json({
             message: "Account created successfully.",
-            user: result.rows[0]
+            user: newUser
         });
 
     } catch (error) {
+        // Undo database changes if registration fails.
+        if (client) {
+            try {
+                await client.query("ROLLBACK");
+            } catch (rollbackError) {
+                console.error(
+                    "Registration rollback error:",
+                    rollbackError.message
+                );
+            }
+        }
+
         // Handle duplicate usernames and email addresses.
         if (error.code === "23505") {
             if (error.constraint === "uq_users_email") {
@@ -154,6 +202,12 @@ app.post("/api/register", async (req, res) => {
         return res.status(500).json({
             error: "Unable to create account at this time."
         });
+
+    } finally {
+        // Return the database connection to the connection pool.
+        if (client) {
+            client.release();
+        }
     }
 });
 
@@ -658,6 +712,45 @@ app.put("/api/transactions/:transactionId", requireAuth, async (req, res) => {
     }
 });
 
+// Delete an existing transaction belonging to the logged-in user.
+app.delete("/api/transactions/:transactionId", requireAuth, async (req, res) => {
+    try {
+        const transactionId = Number(req.params.transactionId);
+
+        // Make sure the transaction ID is valid.
+        if (!Number.isInteger(transactionId) || transactionId <= 0) {
+            return res.status(400).json({
+                error: "A valid transaction ID is required."
+            });
+        }
+
+        // Delete only if the transaction belongs to the logged-in user.
+        const transaction = await deleteTransaction({
+            transactionId,
+            userId: req.session.userId
+        });
+
+        // Return 404 if the transaction was not found for this user.
+        if (!transaction) {
+            return res.status(404).json({
+                error: "Transaction not found for this user."
+            });
+        }
+
+        return res.status(200).json({
+            message: "Transaction deleted successfully.",
+            transaction
+        });
+
+    } catch (error) {
+        console.error("Failed to delete transaction:", error.message);
+
+        return res.status(500).json({
+            error: "Unable to delete transaction."
+        });
+    }
+});
+
 // Retrieve transactions for a user, optionally filtered by month and year.
 app.get("/api/transactions", requireAuth, async (req, res) => {
     try {
@@ -688,7 +781,7 @@ app.get("/api/transactions", requireAuth, async (req, res) => {
                 yearNumber > 9999
             ) {
                 return res.status(400).json({
-                    error: "Provide a valid month (1-12) and year."
+                    error: "Provide a valid month and year."
                 });
             }
 
