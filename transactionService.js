@@ -2,6 +2,7 @@
 const pool = require("./db");
 
 // Save a new transaction to PostgreSQL.
+// The category must belong to the same user.
 async function saveTransaction({
     userId,
     categoryId,
@@ -23,7 +24,13 @@ async function saveTransaction({
             source,
             note
         )
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+        SELECT $1, $2, $3, $4, $5, $6, $7, $8
+        WHERE EXISTS (
+            SELECT 1
+            FROM categories
+            WHERE category_id = $2
+              AND user_id = $1
+        )
         RETURNING *;
     `;
 
@@ -40,7 +47,7 @@ async function saveTransaction({
 
     const result = await pool.query(query, values);
 
-    return result.rows[0];
+    return result.rows[0] || null;
 }
 
 // Retrieve all transactions belonging to a user.
@@ -85,8 +92,8 @@ async function getMonthlyTransactions({
     return result.rows;
 }
 
-
- // Update an existing transaction belonging to a specific user.
+// Update an existing transaction belonging to a specific user.
+// The new category must also belong to that user.
 async function updateTransaction({
     transactionId,
     userId,
@@ -109,6 +116,12 @@ async function updateTransaction({
             note = $7
         WHERE transaction_id = $8
           AND user_id = $9
+          AND EXISTS (
+              SELECT 1
+              FROM categories
+              WHERE category_id = $1
+                AND user_id = $9
+          )
         RETURNING *;
     `;
 
@@ -125,6 +138,20 @@ async function updateTransaction({
     ];
 
     const result = await pool.query(query, values);
+
+    return result.rows[0] || null;
+}
+
+// Delete an existing transaction belonging to a specific user.
+async function deleteTransaction({ transactionId, userId }) {
+    const query = `
+        DELETE FROM transactions
+        WHERE transaction_id = $1
+          AND user_id = $2
+        RETURNING transaction_id;
+    `;
+
+    const result = await pool.query(query, [transactionId, userId]);
 
     return result.rows[0] || null;
 }
@@ -189,6 +216,7 @@ async function getMonthlyStartingBalance({
 module.exports = {
     saveTransaction,
     updateTransaction,
+    deleteTransaction,
     getTransactionsByUser,
     getMonthlyTransactions,
     setMonthlyStartingBalance,
