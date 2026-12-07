@@ -23,16 +23,22 @@ const budgetUsedPercentageElement = document.getElementById(
 const budgetProgressElement = document.getElementById("budget-progress");
 const budgetAlertElement = document.getElementById("budget-alert");
 
-// Temporary user ID for integration testing.
-// This will need to come from the authenticated user later.
-const userId = 6;
-
 // Format numbers as US dollar amounts.
 function formatCurrency(amount) {
-    return Number(amount).toLocaleString("en-US", {
+    return Number(amount || 0).toLocaleString("en-US", {
         style: "currency",
         currency: "USD"
     });
+}
+
+// Redirect to login if the user is not authenticated.
+function handleAuthentication(response) {
+    if (response.status === 401) {
+        window.location.href = "index.html";
+        return false;
+    }
+
+    return true;
 }
 
 // Open the transaction form.
@@ -42,11 +48,34 @@ if (addButton) {
     });
 }
 
+// Display information inside one of the dashboard panels.
+function displayPanelContent(panel, contentId, lines) {
+    if (!panel) {
+        return;
+    }
+
+    let content = document.getElementById(contentId);
+
+    if (!content) {
+        content = document.createElement("div");
+        content.id = contentId;
+        panel.appendChild(content);
+    }
+
+    content.innerHTML = "";
+
+    lines.forEach((line) => {
+        const paragraph = document.createElement("p");
+        paragraph.textContent = line;
+        content.appendChild(paragraph);
+    });
+}
+
 // Retrieve and display dashboard summary calculations.
 async function loadDashboardSummary() {
     try {
         const response = await fetch(
-            `http://localhost:3000/api/dashboard-summary?userId=${userId}`
+            `/api/dashboard-summary?userId=${userId}`
         );
 
         if (!response.ok) {
@@ -95,21 +124,18 @@ async function loadDashboardSummary() {
                 formatCurrency(totalSpent);
         }
 
-        if (monthlyBudget > 0) {
-
+        if (summary.monthlyBudget > 0) {
             // Display the remaining monthly budget.
             if (budgetRemainingElement) {
                 budgetRemainingElement.textContent =
                     formatCurrency(budgetRemaining);
             }
 
-            // Display the percentage of the budget used.
             if (budgetUsedPercentageElement) {
                 budgetUsedPercentageElement.textContent =
                     `${budgetUsedPercentage.toFixed(0)}%`;
             }
 
-            // Update the progress bar.
             if (budgetProgressElement) {
                 const progress = Math.min(
                     Math.max(budgetUsedPercentage, 0),
@@ -124,14 +150,13 @@ async function loadDashboardSummary() {
                 );
 
                 // Change the progress bar appearance if over budget.
-                if (isOverBudget) {
-                    budgetProgressElement.style.backgroundColor = "red";
+                if (summary.isOverBudget) {
+                    budgetProgressElement.style.backgroundColor = "#dc3545";
                 } else {
                     budgetProgressElement.style.backgroundColor = "green";
                 }
             }
 
-            // Display an appropriate budget message.
             if (budgetAlertElement) {
                 if (isOverBudget) {
                     budgetAlertElement.textContent =
@@ -145,7 +170,6 @@ async function loadDashboardSummary() {
             }
 
         } else {
-            // Handle users who have not created a monthly budget.
             if (budgetRemainingElement) {
                 budgetRemainingElement.textContent = "No budget set";
             }
@@ -165,7 +189,6 @@ async function loadDashboardSummary() {
                     "Set a monthly budget to track your spending.";
             }
         }
-
     } catch (error) {
         console.error("Error loading dashboard summary:", error);
 
@@ -304,7 +327,7 @@ async function loadRecentTransactions() {
 
     try {
         const response = await fetch(
-            `http://localhost:3000/api/transactions?userId=${userId}`
+            `/api/transactions?userId=${userId}`
         );
 
         if (!response.ok) {
@@ -313,51 +336,39 @@ async function loadRecentTransactions() {
 
         const result = await response.json();
 
-        // Store transactions retrieved from the database.
-        savedTransactions = result.transactions || [];
-
         // Display the most recent 10 transactions.
-        const transactions = savedTransactions.slice(0, 10);
+        const transactions = result.transactions.slice(0, 10);
 
         if (transactions.length === 0) {
             const row = transactionTableBody.insertRow();
             const cell = row.insertCell();
             cell.colSpan = 4;
             cell.textContent = "No transactions found.";
-            return;
-        }
+        } else {
+            transactions.forEach((transaction) => {
+                const row = transactionTableBody.insertRow();
 
-        transactions.forEach((transaction) => {
-            const row = transactionTableBody.insertRow();
+                const dateCell = row.insertCell();
+                const descriptionCell = row.insertCell();
+                const categoryCell = row.insertCell();
+                const amountCell = row.insertCell();
 
-            const dateCell = row.insertCell();
-            const descriptionCell = row.insertCell();
-            const categoryCell = row.insertCell();
-            const amountCell = row.insertCell();
+                dateCell.textContent = new Date(
+                    transaction.transaction_date
+                ).toLocaleDateString();
 
-            dateCell.textContent = new Date(
-                transaction.transaction_date
-            ).toLocaleDateString();
+                descriptionCell.textContent = transaction.description;
 
-            descriptionCell.textContent = transaction.description;
+            // The current API returns category_id, not category_name.
+            categoryCell.textContent = transaction.category_id;
 
-            // Display the category name returned by the API.
-            categoryCell.textContent =
-                transaction.category_name || "Uncategorized";
-
-            const amount = Number(transaction.amount);
-            const sign =
-                transaction.transaction_type === "Income" ? "+" : "-";
+                const amount = Number(transaction.amount);
+                const sign =
+                    transaction.transaction_type === "Income" ? "+" : "-";
 
             amountCell.textContent =
                 `${sign}${formatCurrency(amount)}`;
         });
-
-        // Load charts using saved database transactions.
-        loadMonthlyOverview();
-        loadCategoryChart();
-        loadMonthlySpendingChart();
-
     } catch (error) {
         console.error("Error loading transactions:", error);
 
@@ -369,7 +380,143 @@ async function loadRecentTransactions() {
     }
 }
 
-// Load dashboard calculations and recent transactions.
+// Retrieve and display savings goals.
+async function loadSavingsGoals() {
+    const goalsPanel = document.querySelector(".goals");
+
+    if (!goalsPanel) {
+        return;
+    }
+
+    try {
+        const response = await fetch("/api/goals", {
+            credentials: "same-origin"
+        });
+
+        if (!handleAuthentication(response)) {
+            return;
+        }
+
+        if (!response.ok) {
+            throw new Error("Could not retrieve savings goals.");
+        }
+
+        const result = await response.json();
+        const goals = result.goals || [];
+
+        // Remove any previous goal display.
+        const existingContent = document.getElementById(
+            "savings-goals-content"
+        );
+
+        if (existingContent) {
+            existingContent.remove();
+        }
+
+        const goalsContent = document.createElement("div");
+        goalsContent.id = "savings-goals-content";
+
+        if (goals.length === 0) {
+            const message = document.createElement("p");
+            message.textContent = "No savings goals yet.";
+            goalsContent.appendChild(message);
+        }
+
+        goals.forEach((goal) => {
+            const currentAmount = Number(goal.current_amount || 0);
+            const targetAmount = Number(goal.target_amount || 0);
+
+            const percentage = targetAmount > 0
+                ? Math.min(
+                    Math.max((currentAmount / targetAmount) * 100, 0),
+                    100
+                )
+                : 0;
+
+            const goalContainer = document.createElement("div");
+            goalContainer.style.marginBottom = "20px";
+
+            const name = document.createElement("h4");
+            name.textContent = goal.goal_name;
+
+            const category = document.createElement("p");
+            category.textContent =
+                `Category: ${goal.goal_category || "Other"}`;
+
+            const amounts = document.createElement("p");
+            amounts.textContent =
+                `Saved: ${formatCurrency(currentAmount)} / ` +
+                `${formatCurrency(targetAmount)}`;
+
+            const progress = document.createElement("p");
+            progress.textContent =
+                `${percentage.toFixed(1)}% complete`;
+
+            const progressBar = document.createElement("div");
+            progressBar.style.width = "100%";
+            progressBar.style.height = "12px";
+            progressBar.style.backgroundColor = "#e0e0e0";
+            progressBar.style.borderRadius = "6px";
+            progressBar.style.overflow = "hidden";
+
+            const progressFill = document.createElement("div");
+            progressFill.style.width = `${percentage}%`;
+            progressFill.style.height = "100%";
+            progressFill.style.backgroundColor = "#4caf50";
+            progressFill.style.borderRadius = "6px";
+
+            progressBar.appendChild(progressFill);
+
+            // Format the target date without timezone conversion.
+            const targetDate = document.createElement("p");
+
+            if (goal.target_date) {
+                const dateParts = String(goal.target_date)
+                    .slice(0, 10)
+                    .split("-");
+
+                if (dateParts.length === 3) {
+                    const [year, month, day] = dateParts;
+
+                    targetDate.textContent =
+                        `Target Date: ${month}/${day}/${year}`;
+                } else {
+                    targetDate.textContent = "Invalid target date.";
+                }
+            } else {
+                targetDate.textContent = "No target date set.";
+            }
+
+            goalContainer.appendChild(name);
+            goalContainer.appendChild(category);
+            goalContainer.appendChild(amounts);
+            goalContainer.appendChild(progress);
+            goalContainer.appendChild(progressBar);
+            goalContainer.appendChild(targetDate);
+
+            goalsContent.appendChild(goalContainer);
+        });
+
+        // Insert goal information before the Add Goal button.
+        const addGoalButton = document.getElementById("add-goal");
+
+        if (addGoalButton) {
+            goalsPanel.insertBefore(goalsContent, addGoalButton);
+        } else {
+            goalsPanel.appendChild(goalsContent);
+        }
+
+    } catch (error) {
+        console.error("Error loading savings goals:", error);
+
+        const message = document.createElement("p");
+        message.textContent = "Unable to load savings goals.";
+
+        goalsPanel.appendChild(message);
+    }
+}
+
+// Load dashboard calculations, transactions, and savings goals.
 loadDashboardSummary();
 loadSpendingWarnings();
 
@@ -541,3 +688,4 @@ function loadMonthlySpendingChart() {
 
 // Load the dashboard charts and recent transactions.
 loadRecentTransactions();
+loadSavingsGoals();

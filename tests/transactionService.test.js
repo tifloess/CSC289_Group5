@@ -3,6 +3,7 @@ const pool = require("../db");
 
 const {
     saveTransaction,
+    updateTransaction,
     getTransactionsByUser,
     getMonthlyTransactions,
     setMonthlyStartingBalance,
@@ -17,12 +18,16 @@ const runDatabaseTest = isCI ? test.skip : test;
 
 let testUserId;
 let testCategoryId;
+let otherTestUserId;
+let otherTestCategoryId;
+let testTransactionId;
 
 beforeAll(async () => {
     if (isCI) {
         return;
     }
 
+    // Create the first test user.
     const userResult = await pool.query(`
         INSERT INTO users (
             username,
@@ -39,6 +44,7 @@ beforeAll(async () => {
 
     testUserId = userResult.rows[0].user_id;
 
+    // Create the first user's category.
     const categoryResult = await pool.query(`
         INSERT INTO categories (
             user_id,
@@ -52,6 +58,38 @@ beforeAll(async () => {
     `, [testUserId]);
 
     testCategoryId = categoryResult.rows[0].category_id;
+
+    // Create a second test user.
+    const otherUserResult = await pool.query(`
+        INSERT INTO users (
+            username,
+            email,
+            password_hash
+        )
+        VALUES (
+            'transaction_other_test_user',
+            'transaction_other_test@example.com',
+            'test-password'
+        )
+        RETURNING user_id;
+    `);
+
+    otherTestUserId = otherUserResult.rows[0].user_id;
+
+    // Create the second user's category.
+    const otherCategoryResult = await pool.query(`
+        INSERT INTO categories (
+            user_id,
+            category_name
+        )
+        VALUES (
+            $1,
+            'Other User Test Category'
+        )
+        RETURNING category_id;
+    `, [otherTestUserId]);
+
+    otherTestCategoryId = otherCategoryResult.rows[0].category_id;
 });
 
 runDatabaseTest("saveTransaction stores a transaction", async () => {
@@ -74,6 +112,23 @@ runDatabaseTest("saveTransaction stores a transaction", async () => {
     expect(transaction.transaction_type).toBe("Expense");
     expect(transaction.source).toBe("Test Source");
     expect(transaction.note).toBe("Test transaction");
+
+    testTransactionId = transaction.transaction_id;
+});
+
+runDatabaseTest("saveTransaction rejects another user's category", async () => {
+    const transaction = await saveTransaction({
+        userId: testUserId,
+        categoryId: otherTestCategoryId,
+        description: "Transaction ownership test",
+        amount: 15.00,
+        transactionDate: "2026-10-07",
+        transactionType: "Expense",
+        source: "Test Source",
+        note: "Should be rejected"
+    });
+
+    expect(transaction).toBeNull();
 });
 
 runDatabaseTest("getTransactionsByUser retrieves the user's transactions", async () => {
@@ -104,6 +159,46 @@ runDatabaseTest("getMonthlyTransactions retrieves transactions for the requested
     ).toBe(true);
 });
 
+runDatabaseTest("updateTransaction rejects another user's category", async () => {
+    const transaction = await updateTransaction({
+        transactionId: testTransactionId,
+        userId: testUserId,
+        categoryId: otherTestCategoryId,
+        description: "Should not update",
+        amount: 30.00,
+        transactionDate: "2026-10-08",
+        transactionType: "Expense",
+        source: "Test Source",
+        note: "Should be rejected"
+    });
+
+    expect(transaction).toBeNull();
+});
+
+runDatabaseTest("updateTransaction successfully updates the user's transaction", async () => {
+    const transaction = await updateTransaction({
+        transactionId: testTransactionId,
+        userId: testUserId,
+        categoryId: testCategoryId,
+        description: "Updated test grocery purchase",
+        amount: 30.00,
+        transactionDate: "2026-10-09",
+        transactionType: "Expense",
+        source: "Updated Test Source",
+        note: "Updated test transaction"
+    });
+
+    expect(transaction).not.toBeNull();
+    expect(transaction.transaction_id).toBe(testTransactionId);
+    expect(transaction.user_id).toBe(testUserId);
+    expect(transaction.category_id).toBe(testCategoryId);
+    expect(transaction.description).toBe("Updated test grocery purchase");
+    expect(Number(transaction.amount)).toBe(30.00);
+    expect(transaction.transaction_type).toBe("Expense");
+    expect(transaction.source).toBe("Updated Test Source");
+    expect(transaction.note).toBe("Updated test transaction");
+});
+
 runDatabaseTest("monthly starting balance can be set and retrieved", async () => {
     await setMonthlyStartingBalance({
         userId: testUserId,
@@ -130,31 +225,30 @@ afterAll(async () => {
     }
 
     try {
+        // Remove transactions belonging to both test users.
         await pool.query(`
             DELETE FROM transactions
-            WHERE user_id = $1
-              AND category_id = $2
-              AND description = 'Test grocery purchase'
-              AND source = 'Test Source'
-              AND note = 'Test transaction';
-        `, [testUserId, testCategoryId]);
+            WHERE user_id IN ($1, $2);
+        `, [testUserId, otherTestUserId]);
 
+        // Remove monthly starting balances.
         await pool.query(`
             DELETE FROM monthly_starting_balances
-            WHERE user_id = $1
-              AND balance_month = 10
-              AND balance_year = 2026;
-        `, [testUserId]);
+            WHERE user_id IN ($1, $2);
+        `, [testUserId, otherTestUserId]);
 
+        // Remove both test categories.
         await pool.query(`
             DELETE FROM categories
-            WHERE category_id = $1;
-        `, [testCategoryId]);
+            WHERE category_id IN ($1, $2);
+        `, [testCategoryId, otherTestCategoryId]);
 
+        // Remove both test users.
         await pool.query(`
             DELETE FROM users
-            WHERE user_id = $1;
-        `, [testUserId]);
+            WHERE user_id IN ($1, $2);
+        `, [testUserId, otherTestUserId]);
+
     } finally {
         await pool.end();
     }

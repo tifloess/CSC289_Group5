@@ -1,296 +1,193 @@
-// Button routes to registration form
-const registerBtn = document.getElementById('register-btn');
 
-if (registerBtn) {
-    registerBtn.addEventListener('click', () => {
-        window.location.href = 'register.html';
-    });
-}
+// ==========================================
+// REGISTRATION FORM
+// ==========================================
 
-// Registration form
-const registerForm = document.getElementById('register-form');
-const cancelBtn = document.getElementById('cancel-btn');
-const forgotBtn = document.getElementById('forgot-btn');
+const registerForm = document.getElementById("register-form");
+const registerMessage = document.getElementById("register-message");
+const registerBtn = document.getElementById("register-btn");
 
 if (registerForm) {
-    // Handle form submission
-    registerForm.addEventListener('submit', (event) => {
+    registerForm.addEventListener("submit", async (event) => {
         event.preventDefault();
 
-        // Get input values
-        const usernameInput = document.getElementById('reg-username').value;
-        const emailInput = document.getElementById('reg-email').value;
-        const passwordInput = document.getElementById('reg-password').value;
+        // Get the registration form values.
+        const username = document.getElementById("reg-username").value.trim();
+        const email = document.getElementById("reg-email").value.trim();
+        const password = document.getElementById("reg-password").value;
 
-        // Log input values
-        console.log(
-            "Registering User:",
-            usernameInput,
-            emailInput,
-            passwordInput
-        );
-
-        // Route back to login
-        window.location.href = 'index.html';
-    });
-}
-
-// Cancel button routes back to login
-if (cancelBtn) {
-    cancelBtn.addEventListener('click', () => {
-        window.location.href = 'index.html';
-    });
-}
-
-if (forgotBtn) {
-    forgotBtn.addEventListener('click', () => {
-        window.location.href = 'forgot_password.html';
-    });
-}
-
-// Login Button route to dashboard
-const loginBtn = document.getElementById('login-btn');
-
-if (loginBtn) {
-    loginBtn.addEventListener('click', () => {
-        window.location.href = 'dashboard.html';
-    });
-}
-
-// Add Goal button routes to the Add Goal page
-const addGoalBtn = document.getElementById('add-goal');
-
-if (addGoalBtn) {
-    addGoalBtn.addEventListener('click', () => {
-        window.location.href = 'add_goal.html';
-    });
-}
-
-// Temporary user ID for integration testing
-const budgetUserId = 6;
-
-// Add Goal Form
-const goalForm = document.getElementById('goal-form');
-const goalMessage = document.getElementById('goal-message');
-
-// Save a new savings goal
-if (goalForm) {
-    goalForm.addEventListener('submit', async (event) => {
-        event.preventDefault();
-
-        const goalName = document.getElementById('goalName').value.trim();
-        const goalAmount = Number(document.getElementById('goalAmount').value);
-        const targetDate = document.getElementById('targetDate').value;
-
-        if (!goalName || !goalAmount || goalAmount <= 0) {
-            goalMessage.textContent = 'Please enter a goal name and valid amount.';
-            return;
-        }
+        // Prevent multiple submissions.
+        registerBtn.disabled = true;
+        registerBtn.textContent = "Creating Account...";
 
         try {
-            const response = await fetch('http://localhost:3000/api/goals', {
-                method: 'POST',
+            // Send registration information to the server.
+            const response = await fetch("/api/register", {
+                method: "POST",
                 headers: {
-                    'Content-Type': 'application/json'
+                    "Content-Type": "application/json"
                 },
                 body: JSON.stringify({
-                    userId: budgetUserId,
-                    goalName: goalName,
-                    targetAmount: goalAmount,
-                    targetDate: targetDate || null
+                    username,
+                    email,
+                    password
                 })
             });
 
             const result = await response.json();
 
             if (!response.ok) {
-                throw new Error(result.error || 'Unable to save goal.');
+                throw new Error(result.error || "Registration failed.");
             }
 
-            goalMessage.textContent = 'Goal saved successfully!';
+            // Display successful registration message.
+            registerMessage.textContent =
+                "Account created successfully! You can now log in.";
 
-            goalForm.reset();
+            registerMessage.style.color = "green";
 
-            // Return to dashboard after saving
-            window.location.href = 'dashboard.html';
+            // Clear the form after successful registration.
+            registerForm.reset();
 
         } catch (error) {
-            console.error('Error saving goal:', error);
-            goalMessage.textContent = error.message;
+            registerMessage.textContent = error.message;
+            registerMessage.style.color = "red";
+
+        } finally {
+            registerBtn.disabled = false;
+            registerBtn.textContent = "Register";
         }
     });
 }
 
-// Load savings goals on the dashboard
-const goalsList = document.getElementById('goals-list');
 
-async function loadSavingsGoals() {
-    if (!goalsList) {
-        return;
+// ==========================================
+// REGISTER BUTTON
+// ==========================================
+
+// Register button routes from login page to registration page.
+const loginRegisterBtn = document.getElementById("register-btn");
+
+if (loginRegisterBtn && !registerForm) {
+    loginRegisterBtn.addEventListener("click", () => {
+        window.location.href = "register.html";
+    });
+}
+
+
+// ==========================================
+// CANCEL BUTTON
+// ==========================================
+
+const cancelBtn = document.getElementById("cancel-btn");
+
+if (cancelBtn) {
+    cancelBtn.addEventListener("click", () => {
+        window.location.href = "index.html";
+    });
+}
+
+
+// ==========================================
+// FORGOT PASSWORD BUTTON
+// ==========================================
+
+const forgotBtn = document.getElementById("forgot-btn");
+
+if (forgotBtn) {
+    forgotBtn.addEventListener("click", () => {
+        window.location.href = "forgot_password.html";
+    });
+}
+
+
+// ==========================================
+// LOGIN FUNCTIONALITY
+// ==========================================
+
+const loginBtn = document.getElementById("login-btn");
+
+if (loginBtn) {
+
+    // Find or create an area to display login messages.
+    let loginMessage = document.getElementById("login-message");
+
+    if (!loginMessage) {
+        loginMessage = document.createElement("p");
+        loginMessage.id = "login-message";
+        loginBtn.insertAdjacentElement("afterend", loginMessage);
     }
 
-    try {
-        const response = await fetch(
-            `http://localhost:3000/api/goals?userId=${budgetUserId}`
-        );
+    loginBtn.addEventListener("click", async () => {
 
-        if (!response.ok) {
-            throw new Error('Unable to load savings goals.');
-        }
+        // Get the login form values.
+        const username = document.getElementById("username").value.trim();
+        const password = document.getElementById("password").value;
 
-        const result = await response.json();
+        // Make sure both fields contain information.
+        if (!username || !password) {
+            loginMessage.textContent =
+                "Please enter your username/email and password.";
 
-        goalsList.replaceChildren();
-
-        if (!result.goals || result.goals.length === 0) {
-            goalsList.textContent = 'No goals available.';
+            loginMessage.style.color = "red";
             return;
         }
 
-        result.goals.forEach((goal) => {
-            const goalItem = document.createElement('div');
-
-            const goalName = document.createElement('h4');
-            goalName.textContent = goal.goal_name;
-
-            const currentAmount = Number(goal.current_amount);
-            const targetAmount = Number(goal.target_amount);
-
-            const amountText = document.createElement('p');
-            amountText.textContent =
-                `$${currentAmount.toFixed(2)} saved of $${targetAmount.toFixed(2)}`;
-
-            const progress = document.createElement('p');
-
-            let percentage = (currentAmount / targetAmount) * 100;
-            percentage = Math.min(percentage, 100);
-
-            progress.textContent = `Progress: ${percentage.toFixed(0)}%`;
-
-            goalItem.appendChild(goalName);
-            goalItem.appendChild(amountText);
-            goalItem.appendChild(progress);
-
-            goalsList.appendChild(goalItem);
-        });
-
-    } catch (error) {
-        console.error('Error loading savings goals:', error);
-        goalsList.textContent = 'Unable to load savings goals.';
-    }
-}
-
-loadSavingsGoals();
-
-// Monthly Budget Form
-const budgetForm = document.getElementById("budget-form");
-const budgetCategory = document.getElementById("budget-category");
-const budgetAmount = document.getElementById("budget-amount");
-const budgetMonth = document.getElementById("budget-month");
-const budgetMessage = document.getElementById("budget-message");
-
-// Set the default month to the current month.
-if (budgetMonth) {
-    const today = new Date();
-
-    budgetMonth.value =
-        `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}`;
-}
-
-// Load the user's categories into the dropdown.
-async function loadBudgetCategories() {
-    if (!budgetCategory) {
-        return;
-    }
-
-    try {
-        const response = await fetch(
-            `http://localhost:3000/api/categories?userId=${budgetUserId}`
-        );
-
-        if (!response.ok) {
-            throw new Error("Could not load categories.");
-        }
-
-        const result = await response.json();
-
-        budgetCategory.replaceChildren();
-
-        const defaultOption = document.createElement("option");
-        defaultOption.value = "";
-        defaultOption.textContent = "Select a category";
-        budgetCategory.appendChild(defaultOption);
-
-        result.categories.forEach((category) => {
-            const option = document.createElement("option");
-
-            option.value = category.category_id;
-            option.textContent = category.category_name;
-
-            budgetCategory.appendChild(option);
-        });
-
-    } catch (error) {
-        console.error("Error loading budget categories:", error);
-
-        if (budgetMessage) {
-            budgetMessage.textContent = "Unable to load categories.";
-        }
-    }
-}
-
-// Save or update a monthly budget.
-if (budgetForm) {
-    budgetForm.addEventListener("submit", async (event) => {
-        event.preventDefault();
-
-        const categoryId = Number(budgetCategory.value);
-        const amount = Number(budgetAmount.value);
-        const [year, month] = budgetMonth.value.split("-");
-
-        if (!categoryId || !amount || amount <= 0 || !month || !year) {
-            budgetMessage.textContent =
-                "Please enter a valid category, amount, and month.";
-            return;
-        }
+        // Prevent multiple login attempts.
+        loginBtn.disabled = true;
+        loginBtn.textContent = "Logging In...";
+        loginMessage.textContent = "";
 
         try {
-            const response = await fetch(
-                "http://localhost:3000/api/budgets",
-                {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/json"
-                    },
-                    body: JSON.stringify({
-                        userId: budgetUserId,
-                        categoryId,
-                        budgetAmount: amount,
-                        month: Number(month),
-                        year: Number(year)
-                    })
-                }
-            );
+            // Send login information to the server.
+            const response = await fetch("/api/login", {
+                method: "POST",
+                credentials: "same-origin",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    username,
+                    password
+                })
+            });
 
             const result = await response.json();
 
+            // Display any login errors returned by the server.
             if (!response.ok) {
-                throw new Error(result.error || "Unable to save budget.");
+                throw new Error(
+                    result.error || "Login failed. Please try again."
+                );
             }
 
-            budgetMessage.textContent = "Budget saved successfully!";
+            // Display successful login message.
+            loginMessage.textContent = "Login successful! Redirecting...";
+            loginMessage.style.color = "green";
 
-            budgetAmount.value = "";
-
-            console.log("Monthly budget saved successfully.");
+            // Send the authenticated user to the dashboard.
+            window.location.href = "dashboard.html";
 
         } catch (error) {
-            console.error("Error saving budget:", error);
+            loginMessage.textContent = error.message;
+            loginMessage.style.color = "red";
 
-            budgetMessage.textContent = error.message;
+        } finally {
+            loginBtn.disabled = false;
+            loginBtn.textContent = "Login";
         }
     });
+}
 
-    // Load categories when Manage opens.
-    loadBudgetCategories();
+
+// ==========================================
+// ADD GOAL BUTTON
+// ==========================================
+
+const addGoalBtn = document.getElementById("add-goal");
+
+if (addGoalBtn) {
+    addGoalBtn.addEventListener("click", () => {
+        window.location.href = "add_goal.html";
+    });
 }

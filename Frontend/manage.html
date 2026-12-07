@@ -1,13 +1,16 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <script src="index.js" defer></script>
+    <script src="manage.js" defer></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Manage Goals and Budgets</title>
 </head>
 <body>
     <div id="container">
+
         <!-- Navigation Sidebar -->
         <section id="section1">
             <h1>Budget Buddy</h1>
@@ -27,57 +30,93 @@
 
         <!-- Main Content Area -->
         <section id="section2">
+
             <h2>Manage Goals and Budgets</h2>
 
+            <!-- Current Savings Goals -->
             <div class="box1">
                 <h3>Current Goals</h3>
-                <ul>
-                    <li>Save $500 for vacation</li>
-                    <li>Pay off credit card debt</li>
+
+                <ul id="goals-list">
+                    <li>Loading goals...</li>
                 </ul>
-                <button class="goal-btn" id="add-goal" type="button">Add Goal</button>
+
+                <button class="goal-btn" id="add-goal" type="button">
+                    Add Goal
+                </button>
             </div>
 
             <!-- Monthly Budgets -->
-            <div class="box1" id="budget-card">
+            <div class="box1">
                 <h3>Monthly Budgets</h3>
 
+                <p id="budget-period">
+                    Loading current month...
+                </p>
+
+                <!-- Budget Form -->
                 <form id="budget-form">
-                    <label for="budget-category">Category</label>
-                    <select id="budget-category" required>
-                        <option value="">Select a category</option>
+
+                    <label for="budget-category">
+                        Category
+                    </label>
+
+                    <select
+                        id="budget-category"
+                        name="categoryId"
+                        required
+                    >
+                        <option value="">
+                            Loading categories...
+                        </option>
                     </select>
 
-                    <label for="budget-amount">Budget Amount ($)</label>
+                    <label for="budget-amount">
+                        Monthly Budget Amount ($)
+                    </label>
+
                     <input
                         type="number"
                         id="budget-amount"
+                        name="budgetAmount"
                         min="0.01"
                         step="0.01"
                         placeholder="Enter budget amount"
                         required
                     >
 
-                    <label for="budget-month">Month</label>
-                    <input type="month" id="budget-month" required>
-
-                    <button type="submit" id="save-budget">
+                    <button
+                        class="goal-btn"
+                        id="save-budget"
+                        type="submit"
+                    >
                         Save Budget
                     </button>
+
                 </form>
 
-                <p id="budget-message" aria-live="polite"></p>
+                <!-- Budget Status Message -->
+                <p id="budget-message" role="status"></p>
+
+                <!-- Saved Monthly Budgets -->
+                <h3>Current Monthly Budgets</h3>
+
+                <ul id="budgets-list">
+                    <li>Loading budgets...</li>
+                </ul>
+
             </div>
+
         </section>
     </div>
 </body>
 
 <style>
-    /* Main page layout matching dashboard */
+    /* Main page layout */
     #container {
         display: flex;
         background-color: tan;
-        min-height: 100vh; /* Stretches the tan background to fill the screen */
+        min-height: 100vh;
         font-family: Arial, sans-serif;
     }
 
@@ -150,7 +189,7 @@
         margin: 0;
     }
 
-    /* Goals Card White Layout Box */
+    /* Goals and Budgets Cards */
     .box1 {
         border: 1px solid green;
         border-radius: 10px;
@@ -169,11 +208,11 @@
         padding-bottom: 10px;
     }
 
-    /* Target customized list spacing details */
+    /* Lists */
     .box1 ul {
         margin: 0;
         padding-left: 20px;
-        color: black; /* Kept text elements black for contrast on white cards */
+        color: black;
         display: flex;
         flex-direction: column;
         gap: 10px;
@@ -181,121 +220,58 @@
     }
 
     .box1 li::marker {
-        color: green; /* Green customized bullet points */
+        color: green;
     }
 
-    /* Action button design matching core application rules */
-    #add-goal {
-        align-self: flex-start;
-        padding: 10px 20px;
-        border-radius: 5px;
-        background-color: green;
-        color: white;
-        border: none;
-        font-weight: bold;
-        font-size: 1rem;
-        cursor: pointer;
-    }
-
-    /* Monthly Budget Form */
+    /* Budget Form */
     #budget-form {
         display: flex;
         flex-direction: column;
         gap: 12px;
-        color: black;
     }
 
     #budget-form label {
+        color: green;
         font-weight: bold;
     }
 
-    #budget-form input,
-    #budget-form select {
+    #budget-form select,
+    #budget-form input {
         padding: 10px;
         border: 1px solid green;
         border-radius: 5px;
         font-size: 1rem;
+        width: 100%;
+        box-sizing: border-box;
     }
 
-    #save-budget {
-        align-self: flex-start;
-        padding: 10px 20px;
-        border-radius: 5px;
-        background-color: green;
-        color: white;
-        border: none;
-        font-weight: bold;
-        font-size: 1rem;
-        cursor: pointer;
-    }
-
-    #save-budget:hover,
-    #add-goal:hover {
-        background-color: darkgreen;
-    }
-
-    #budget-message {
+    #budget-period {
         color: black;
         font-weight: bold;
         margin: 0;
     }
 
-    /* Saved Budgets */
-    #saved-budgets {
-        color: black;
+    #budget-message {
+        color: green;
+        font-weight: bold;
+        margin: 0;
     }
 
-    #saved-budgets h3 {
-        margin-top: 10px;
-    }
-
-    #budget-list {
-        padding-left: 20px;
-        display: flex;
-        flex-direction: column;
-        gap: 12px;
-    }
-
-    #budget-list li {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        gap: 10px;
-    }
-
-    .budget-edit {
-        padding: 6px 12px;
+    /* Action Buttons */
+    .goal-btn {
+        align-self: flex-start;
+        padding: 10px 20px;
+        border-radius: 5px;
         background-color: green;
         color: white;
         border: none;
-        border-radius: 5px;
+        font-weight: bold;
+        font-size: 1rem;
         cursor: pointer;
     }
 
-    .budget-edit:hover {
+    .goal-btn:hover {
         background-color: darkgreen;
-    }
-
-    /* Adjust layout for smaller screens */
-    @media (max-width: 700px) {
-        #container {
-            flex-direction: column;
-        }
-
-        #section1 {
-            width: auto;
-            border-right: none;
-            border-bottom: 1px solid green;
-        }
-
-        #section2 {
-            padding: 20px;
-        }
-
-        .box1 {
-            max-width: none;
-            padding: 20px;
-        }
     }
 </style>
 </html>
